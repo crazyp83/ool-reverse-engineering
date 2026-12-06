@@ -15,7 +15,7 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Turn the show on and off
 - Select all 44 official themes and the five effect styles
 - Set color and brightness
-- Play, pause, and stop the built-in songs, set volume, and choose loop or random
+- Play, pause, and resume the built-in songs, set volume, and choose loop or random
 - Edit the 12-slot playlist
 - Read and write the hub's daily on/off timer
 - Read the paired-device list and Bluetooth audio flag
@@ -37,15 +37,15 @@ This works on Home Assistant OS, Supervised, Container, and Core. The usual path
 
 The Home Assistant host must be able to open **TCP port 8087** to the hub. That is typically the same LAN or VLAN; if they are on different segments, allow that port between them. A DHCP reservation in your router (any brand) keeps the address stable, but it is not required if you use a hostname that already stays current.
 
-You will get a light, a speaker (play/pause/stop/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, and optional HomeKit exposure. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
+You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, and optional HomeKit exposure. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
 
 The declared HACS minimum is Home Assistant **2026.3.0**, which is the version that loads brand images from `custom_components/ool/brand/`.
 
 ## Safety notes
 
 - The hub accepts **one TCP client at a time** and drops a quiet client after about two seconds. Home Assistant opens a short session, then disconnects. If the official app will not connect, wait a moment and try again.
-- Playing a song can **turn the lights on**. Stopping music does not turn them off.
-- There is **no resume** command; play after pause may restart the track.
+- Playing a song can **turn the lights on**. Pausing music does not turn them off.
+- The hub has **no stop** frame; the app's stop is pause. Resume is `aa 00 00 01 03`.
 - Leave a **gap of at least one second** between hub sessions. A burst of rapid reconnects has locked a hub's control port until it was power-cycled.
 - Do not send `a6 0c` (Reset All Lights) or bind/unbind frames unless you mean to. A bare reset has unpaired almost every device on a hub under test.
 - Firmware update (`a6 bb`) is never sent.
@@ -74,6 +74,11 @@ A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assi
 - **Documentation** in `docs/` is under [CC BY 4.0](docs/LICENSE).
 - Gemmy's firmware, app, and trademarks are **not** included and remain theirs.
 - This project was created for interoperability with open home-automation software.
+
+## Related projects
+
+- **[HomeLab-jay/orchestra-of-lights-ha](https://github.com/HomeLab-jay/orchestra-of-lights-ha)** is an independent Home Assistant integration and command-line tool for the same hub (local TCP 8087, UDP discovery, and the app's cloud path). It was published first and its opcode list was a useful cross-check for this project's own app and firmware analysis. It does not cover pairing, bind, reset, or per-outlet work; this repository adds a danger-zone guard, the pairing and reset documentation, and the firmware and app analysis.
+- **Opcode result:** that project calls `aa 00 00 01 03` **resume**; an earlier version of these notes called it *stop*. The official app's source and a live check on a real hub (the hub reports `play_status` 3 after pause then `01 03`) agree with the other project, and this repository was corrected in 0.3.2. The app has no stop frame; its stop is pause.
 
 ## Status
 

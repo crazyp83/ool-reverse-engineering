@@ -99,7 +99,7 @@ These names are what the official app's pickers use, and what the integration sh
 11. Santa's Gonna Swing Tonight
 12. Have Yourself a Merry Little Christmas
 
-Songs 7–12 need an Operation 2 speaker, as noted above. Playing a built-in song can turn the lights on; stopping the music does not turn them off. The hub has no true resume command.
+Songs 7–12 need an Operation 2 speaker, as noted above. Playing a built-in song can turn the lights on; pausing the music does not turn them off. The hub has a resume frame but no stop frame (the app's stop is pause).
 
 ## Bluetooth: your own audio
 
