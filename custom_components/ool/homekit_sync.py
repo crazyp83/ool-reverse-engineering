@@ -4,10 +4,14 @@ Option **Keep HomeKit bridge in sync** names a HomeKit Bridge (its title, for ex
 "Orchestra of Lights:21063", or its name "Orchestra of Lights"). On start-up and whenever entities
 are added, removed or renamed, that bridge's `filter.include_entities` is rewritten to:
 
-  * every entity of this integration, except the danger-zone switch and anything that could pair,
-    unpair, reset or rewrite the hub (none of those are entities today, but the rule is enforced), plus
+  * everyday entities of this integration (the light, speaker, Music mode, Bluetooth audio,
+    the hub timer, and Sync other lights to music), except the danger-zone switch and anything
+    that could pair, unpair, reset or rewrite the hub, plus
   * scripts and scenes whose entity id starts with `ool_` or whose name starts with "OOL",
   * plus whatever non-OOL entities were already on the list (they are left alone).
+
+Playlist slots, Effect style, Show, buttons, sensors and timer times are left off: HomeKit has no
+dropdown control, so each select becomes a "power strip" with one outlet per choice.
 
 Only the include list is touched; the bridge keeps its entry, its accessory ids and its pairing,
 and Home Assistant reloads it by itself, so Apple Home picks up the change without re-pairing.
@@ -28,10 +32,22 @@ MAX_ACCESSORIES = 149          # HomeKit allows 150 per bridge, including the br
 NEVER_EXPOSE_GLOBS = ("*danger_zone*", "*pairing*", "*pair_*", "*unpair*", "*unbind*", "*bind_*",
                       "*reset*", "*password*", "*wifi*", "*firmware_update*")
 HELPER_DOMAINS = ("script", "scene")
+# HomeKit has no dropdown: these would appear as "power strips" or as maintenance tiles.
+SKIP_DOMAINS = ("button", "sensor", "time", "number", "event")
 
 
 def is_never_exposed(entity_id: str) -> bool:
     return any(fnmatch.fnmatch(entity_id, g) for g in NEVER_EXPOSE_GLOBS)
+
+
+def is_homekit_clutter(entity_id: str) -> bool:
+    """True for entities that work in HA but make a poor HomeKit accessory."""
+    domain, _, obj = entity_id.partition(".")
+    if domain in SKIP_DOMAINS:
+        return True
+    if domain == "select" and not obj.endswith("_music_mode"):
+        return True
+    return False
 
 
 def is_ool_helper(entity_id: str, name: str | None) -> bool:
@@ -43,7 +59,7 @@ def is_ool_helper(entity_id: str, name: str | None) -> bool:
 
 
 def wanted_entities(ool_entities: Iterable[str], helpers: Iterable[tuple[str, str | None]]) -> list[str]:
-    out = {e for e in ool_entities if not is_never_exposed(e)}
+    out = {e for e in ool_entities if not is_never_exposed(e) and not is_homekit_clutter(e)}
     out |= {e for e, n in helpers if is_ool_helper(e, n) and not is_never_exposed(e)}
     return sorted(out)
 

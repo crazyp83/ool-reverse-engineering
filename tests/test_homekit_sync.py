@@ -12,7 +12,11 @@ def ok(msg): print("ok -", msg)
 
 
 ool = ["light.orchestra_of_lights_hub", "media_player.orchestra_of_lights_hub_speaker",
-       "switch.orchestra_of_lights_hub_danger_zone_unlocked", "sensor.orchestra_of_lights_hub_holiday_theme",
+       "switch.orchestra_of_lights_hub_danger_zone_unlocked", "switch.orchestra_of_lights_hub_timer",
+       "switch.orchestra_of_lights_hub_sync_other_lights_to_music",
+       "select.orchestra_of_lights_hub_music_mode", "select.orchestra_of_lights_hub_effect_style",
+       "select.orchestra_of_lights_hub_show", "select.orchestra_of_lights_hub_playlist_slot_1",
+       "sensor.orchestra_of_lights_hub_holiday_theme", "time.orchestra_of_lights_hub_timer_on_time",
        "button.orchestra_of_lights_hub_refresh_paired_devices", "button.orchestra_of_lights_hub_reset_all_lights",
        "button.orchestra_of_lights_hub_start_pairing_mode", "button.orchestra_of_lights_hub_scan_and_bind_all"]
 helpers = [("script.ool_party_mode", "Party Mode"), ("script.porch", "OOL Porch flash"),
@@ -20,10 +24,14 @@ helpers = [("script.ool_party_mode", "Party Mode"), ("script.porch", "OOL Porch 
 w = hks.wanted_entities(ool, helpers)
 assert "switch.orchestra_of_lights_hub_danger_zone_unlocked" not in w
 assert "button.orchestra_of_lights_hub_reset_all_lights" not in w and "script.ool_set_hub_password" not in w
-assert not {"button.orchestra_of_lights_hub_start_pairing_mode", "button.orchestra_of_lights_hub_scan_and_bind_all"} & set(w)
-assert "button.orchestra_of_lights_hub_refresh_paired_devices" in w          # "paired" is not "pair_"
+assert "button.orchestra_of_lights_hub_refresh_paired_devices" not in w      # maintenance, left off the bridge
+assert not {"select.orchestra_of_lights_hub_effect_style", "select.orchestra_of_lights_hub_show",
+            "select.orchestra_of_lights_hub_playlist_slot_1", "sensor.orchestra_of_lights_hub_holiday_theme"} & set(w)
+assert {"light.orchestra_of_lights_hub", "media_player.orchestra_of_lights_hub_speaker",
+        "select.orchestra_of_lights_hub_music_mode", "switch.orchestra_of_lights_hub_timer",
+        "switch.orchestra_of_lights_hub_sync_other_lights_to_music"} <= set(w)
 assert {"script.ool_party_mode", "script.porch", "scene.ool_movie"} <= set(w) and "script.garage" not in w
-ok(f"wanted: {len(w)} entities; danger zone, reset and password never exposed; OOL-named helpers included")
+ok(f"wanted: {len(w)} everyday entities; selects other than Music mode, buttons and sensors left off")
 
 current = ["light.kitchen", "script.ool_old_removed", "light.orchestra_of_lights_hub",
            "switch.orchestra_of_lights_hub_danger_zone_unlocked"]

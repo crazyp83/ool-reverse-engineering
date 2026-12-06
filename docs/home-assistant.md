@@ -413,7 +413,7 @@ An arrival-based automation is not included; it needs a real presence sensor or 
 
 ## HomeKit Bridge
 
-Use Home Assistant's built-in **HomeKit Bridge** integration and include only the Orchestra of Lights entities (the light, effect style, speaker play/pause, and any script or helper switches you create, such as the 0.5.0 Siri scenes). Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
+Use Home Assistant's built-in **HomeKit Bridge** integration and include the everyday controls: the light, the speaker, Music mode, Bluetooth audio, the hub timer, Sync other lights to music, and the Siri / show scripts in `examples/homekit_scenes.yaml`. Leave off playlist slots, Effect style, Show, buttons and sensors: HomeKit has no dropdown, so each select becomes a "power strip" with one outlet per choice. Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
 
 Apple Home will show an uncertified-accessory warning; that is expected. Add the accessory anyway and pick a room.
 
@@ -430,7 +430,7 @@ Pair from the Home app on a network that can see the bridge: **+** → **Add Acc
 
 Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the bridge, keeps its accessory ids, and Apple Home shows the new accessories within a minute or so. Two ways to have new OOL features appear automatically:
 
-- **Bridge set up in YAML:** use globs instead of a fixed list. Every entity id of this integration starts with the device name (`orchestra_of_lights_hub` by default):
+- **Bridge set up in YAML:** use domain-specific globs instead of a fixed list (or a catch-all `*.orchestra_of_lights_hub*`). Home Assistant applies `include_entity_globs` before `exclude_entity_globs`, so a catch-all include would keep playlist slots even if you also excluded `select.*`. An entity listed in `exclude_entities` does win over an include glob.
 
   ```yaml
   homekit:
@@ -439,20 +439,21 @@ Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the
       mode: bridge
       filter:
         include_entity_globs:
-          - "*.orchestra_of_lights_hub*"
+          - "light.orchestra_of_lights_hub*"
+          - "media_player.orchestra_of_lights_hub*"
+          - "switch.orchestra_of_lights_hub*"
           - "script.ool_*"
           - "scene.ool_*"
-        exclude_entities:      # never expose the danger zone (these buttons are disabled, but stay safe)
+        include_entities:
+          - select.orchestra_of_lights_hub_music_mode
+        exclude_entities:
           - switch.orchestra_of_lights_hub_danger_zone_unlocked
-          - button.orchestra_of_lights_hub_start_pairing_mode
-          - button.orchestra_of_lights_hub_scan_and_bind_all
-          - button.orchestra_of_lights_hub_reset_all_lights
   ```
 
-  Then run **HomeKit: Reload** (`homekit.reload`). Keep the same `name` and `port`, or Home Assistant creates a new bridge that needs a new pairing. An entity listed in `exclude_entities` wins over a glob. Entities with an entity category (diagnostic sensors and the like) are included too when a glob matches them; HomeKit skips types it cannot show.
-- **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to every entity of this integration plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds the danger-zone switch or anything named like pairing, unpairing, reset, password or Wi-Fi, keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
+  Then run **HomeKit: Reload** (`homekit.reload`). Keep the same `name` and `port`, or Home Assistant creates a new bridge that needs a new pairing. Removed tiles disappear in the Home app within a minute or so (force-close the app if they linger). You can then make real HomeKit scenes from the show-script switches, which work with Siri and Home automations.
+- **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to the everyday entities above plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds playlist slots, Effect style, Show, buttons, sensors, the danger-zone switch, or anything named like pairing, unpairing, reset, password or Wi-Fi. It keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
 
-HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. A default OOL install is about 30 entities plus your scripts. If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
+HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. The recommended everyday set is about 6 hub entities plus your show scripts (well under the limit). If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
 
 ### Optional advanced example: republishing mDNS from a NAT container
 
