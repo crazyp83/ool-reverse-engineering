@@ -1,0 +1,52 @@
+blueprint:
+  name: Orchestra of Lights - team score flash
+  description: >
+    Flash team colours when a score sensor goes up (for example a TeamTracker sensor's
+    team_score attribute, or any numeric sensor). Rate limited by ool.flash.
+  domain: automation
+  input:
+    score_entity:
+      name: Score sensor
+      selector:
+        entity: {}
+    score_attribute:
+      name: Score attribute
+      description: Attribute holding the score (leave empty to use the state).
+      default: ""
+      selector:
+        text: {}
+    color_1:
+      name: First colour
+      default: blue
+      selector:
+        text: {}
+    color_2:
+      name: Second colour
+      default: orange
+      selector:
+        text: {}
+mode: single
+max_exceeded: silent
+trigger:
+  - platform: state
+    entity_id: !input score_entity
+variables:
+  attr: !input score_attribute
+  old: "{{ (trigger.from_state.attributes[attr] if attr else trigger.from_state.state) | int(0) if trigger.from_state else 0 }}"
+  new: "{{ (trigger.to_state.attributes[attr] if attr else trigger.to_state.state) | int(0) }}"
+condition:
+  - condition: template
+    value_template: "{{ new > old }}"
+action:
+  - service: ool.flash
+    data:
+      color: !input color_1
+      count: 3
+      on_seconds: 0.5
+      key: score_1
+  - service: ool.flash
+    data:
+      color: !input color_2
+      count: 3
+      on_seconds: 0.5
+      key: score_2

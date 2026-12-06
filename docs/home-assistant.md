@@ -58,6 +58,9 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Start pairing mode | `button` (config, disabled until unlocked) | Active RF scan |
 | Scan and bind all | `button` (config, disabled until unlocked) | Scan, then bind every unbound device found |
 | Reset all lights | `button` (config, disabled until unlocked) | `a6 0c` |
+| Show | `select` | **None** plus every loaded show. Picking a show runs it; picking None stops it and restores the earlier state. Attributes: current step, start time, last result, show files that failed to load |
+| Watchdog power cycles | `sensor` (diagnostic) | How many times the watchdog power-cycled the hub. Attributes: enabled, threshold, consecutive failed polls, last power cycle, last skip reason, queue and flash counters |
+| Set &lt;name&gt; | `switch` | One per line of the **Sets** option. Mirrors and drives that set's smart plug. Not created when no plugs are configured |
 
 Danger-zone buttons and services are not exposed to Apple Home.
 
@@ -71,6 +74,10 @@ Safe (no danger-zone unlock):
 | `set_playlist` | `songs` (required) | App numbers 1–12, or 0 for empty; padded to 6 or 12 slots depending on the hub (see Compatibility). Default order example: `[2, 1, 3, 4, 6, 5]`. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on, and also if the hub only supports 6 playlist slots |
 | `play_song` | `song` (required) | App number 1–12 or the song name. May turn the lights on. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on |
 | `refresh_devices` | none | Read-only list; returns the parsed devices when the service supports a response |
+| `flash` | `color` or `theme` (+ `effect`), `brightness`, `count` (1–10), `on_seconds` / `off_seconds` (0.25–10), `off_mode` (`dark` / `power` / `none`), `restore`, `key`, `coalesce_seconds` | Flashes, then restores the earlier look and power. Returns `flashed`, `coalesced`, `rate_limited`, `skipped_show_running` or `expired`. See below |
+| `run_show` | `show` (name) or `definition` (a show), optional `restore` | Starts a show and returns its summary. Refused if the show uses a song this setup cannot play |
+| `stop_show` | `restore` (default true) | Stops the running show |
+| `list_shows` | none | Response only: every show with length, songs and whether it can play here, the running show, and file errors |
 
 Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is sent):
 
@@ -85,6 +92,115 @@ Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is
 | `scan_and_bind_all` | optional `timeout` (5–120 s, default 30), `confirm` | App's scan + bind-all path. Bluetooth is not turned back on. Already-paired devices are left alone. Tested on a fake hub only |
 
 Always blocked, even with the danger zone unlocked: firmware update (`a6 bb` and the older `a6 0b`), `a6 08`, group rename (`a5 03`), Wi-Fi scan (`a1 00`).
+
+## Flashes, shows and smart plugs (0.4.0)
+
+### One queue for everything
+
+Every hub write (light, speaker, selects, timer, flashes, shows, danger-zone actions) goes through one queue. Sessions stay at least 1 second apart (5 seconds after a failure), and nothing bursts. A normal command sent while a show runs stops the show first and then wins; a danger-zone action stops the show and restores the earlier state before it runs. State polling pauses while a show or flash holds the hub, and the show publishes state itself.
+
+Before a temporary action the integration saves what was showing: power, theme and effect or colour and brightness, music (playing song, paused or idle) and volume. Afterwards it puts back only what changed, in this order: volume, music, look, then power off last. Notes:
+
+- The hub's status does not say whether a colour or a theme is showing, so the integration remembers which kind it last sent. After a restart it assumes a theme until it sends something.
+- A colour or theme frame turns the lights on by itself, so restoring an "off" state briefly shows the old look before power goes off.
+- The hub has no stop frame or seek. A song that was playing is restarted from the beginning; a song started by a show is paused, which the speaker reports as *paused*, not *idle*.
+
+### `ool.flash`
+
+```yaml
+service: ool.flash
+data:
+  color: red            # or theme: Halloween (+ effect: Sparkle)
+  count: 3
+  on_seconds: 0.5
+  off_seconds: 0.4
+  off_mode: dark        # dark (default) | power (also stops music) | none
+  restore: true
+  key: doorbell         # repeats with the same key inside coalesce_seconds are merged
+```
+
+Rules: at most 6 flashes a minute (extra requests return `rate_limited`); a repeat with the same key within `coalesce_seconds` (default 5) joins the flash already queued; a flash that waited more than 10 seconds is dropped (`expired`); flashes are skipped while a show runs. Music keeps playing during a `dark` flash.
+
+### Shows
+
+A show holds one connection for its whole length, sends at most 4 frames a second, keeps the session alive while it waits, and re-sends the current look every 2 minutes. When it ends, or is stopped, it restores the earlier state (unless `restore: false`). Every show has a `max_duration` (default 30 minutes, at most 2 hours).
+
+Two shows ship with the integration:
+
+- **Demo**: about 30 seconds of themes, colours and effects with 8 seconds of song 1 at volume 5.
+- **New Year's countdown**: start it at 11:55 PM on December 31 (see the example automation). Themes build to midnight, one colour a second from 11:59:50, then Colour Frenzy with song 1 at midnight and a restore about four minutes later. Started at another time it fails immediately.
+
+Your own shows go in `<config>/ool_shows/` as `.yaml` or `.json` files; a show with the same name as a built-in replaces it. After adding or editing a file, call `ool.list_shows` (or `ool.run_show`); both reload the show files, and the Show select picks up the new list.
+
+```yaml
+# <config>/ool_shows/porch_party.yaml
+name: Porch party
+description: Two minutes of colour, then a song
+restore: true          # put back the earlier state at the end (default)
+repeat: 1              # 1-100
+max_duration: 300      # seconds
+steps:
+  - power: true
+  - theme: Rainbow Wave
+  - wait: 10
+  - color: purple
+    brightness: 80
+  - at: 20             # seconds from the start of the show (or of this repeat)
+    color: "#00ff88"
+  - delay: 1.5         # extra wait before this step
+    theme: Red & Green
+    effect: Sparkle
+  - volume: 8
+  - play_song: 2       # 1-12 as in the app, or the song name
+  - wait: 60
+  - pause: true
+  - power: false
+```
+
+`at_time: "HH:MM:SS"` waits for a wall-clock time in Home Assistant's time zone (the next one, from five minutes before the show started); it must fall inside `max_duration`. The New Year's countdown uses it.
+
+Each step has exactly one action: `power`, `theme` (+ `effect`), `color` (+ `brightness`), `brightness`, `play_song`, `pause: true`, `resume: true`, `volume`, `music_mode` (`loop` / `random`) or `wait`. Optional timing: `at`, `at_time` or `delay`, and an optional `label`. Colours are names (red, green, blue, white, warm_white, gold, yellow, orange, purple, pink, cyan, magenta, black), `#RRGGBB` or `[R, G, B]`. Themes and effects use the names in the Theme and Effect style selects, or their numbers.
+
+Songs follow the same gate as the speaker: a show that uses a song this setup cannot play (for example songs 7–12 without an Operation 2 speaker) is refused before anything is sent.
+
+Shows can also be passed directly:
+
+```yaml
+service: ool.run_show
+data:
+  definition:
+    name: Quick test
+    steps:
+      - color: blue
+      - wait: 2
+      - color: green
+      - wait: 2
+```
+
+### Smart plugs per set (optional)
+
+The hub sends every command to every paired light; it cannot address one set. To switch sets separately, put each set (or its power supply) on a smart plug that Home Assistant controls, then list them in **Settings > Devices & services > Gemmy Orchestra of Lights > Configure > Light sets on smart plugs**, one per line:
+
+```
+Front yard: switch.front_yard_plug
+Roof line: switch.roof_plug
+```
+
+Each line adds a **Set &lt;name&gt;** switch on the hub device. Use plugs rated for the load (LED string sets are small; check the plug's rating) and test one set first: what a set shows when its power returns has not been confirmed on every product. Nothing changes when no plugs are configured.
+
+### Hub watchdog (optional, off by default)
+
+A hub whose TCP port stops answering usually needs a power cycle. With a smart plug on the hub's power adapter:
+
+1. Pick it as **Hub power switch** in the options.
+2. Turn on **Hub watchdog**.
+3. Optionally change **Failed polls before a power cycle** (default 3, about 90 seconds) and **Watchdog cooldown** (default 30 minutes).
+
+When that many polls in a row fail at the connection stage (refused or timed out), the plug is turned off for 10 seconds and back on. A busy hub (for example the phone app is connected) does not count. Each cycle fires `ool_event` with `type: watchdog_power_cycle` (`phase: off`, then `phase: on`); a skipped cycle fires `type: watchdog_skipped` with the reason (`disabled`, `no_power_switch`, `cooldown`, `switch_failed`). The **Watchdog power cycles** sensor counts them. An example notification automation is in `examples/automations.yaml`.
+
+### Examples and blueprints
+
+`examples/automations.yaml` has doorbell, arrival, weather-alert, team-score, New Year's and watchdog-notification automations, all with `initial_state: false`. `blueprints/automation/ool/` has a generic "flash when something happens" blueprint and a team-score blueprint. Nothing is enabled for you.
 
 ## Compatibility by hub generation
 
@@ -220,6 +336,8 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 - Sessions are spaced at least **1 second** apart (5 seconds after a failure). A burst of rapid reconnects can lock port 8087 until the hub is power-cycled.
 - Your own music on the speaker is Bluetooth from a phone, not controllable via the hub.
 - Playlist editing and the timer are in the integration; the hub timer and HA automations will fight if both are enabled.
+- While a show runs, the integration holds the hub's only TCP slot, so the official app cannot connect. Stop the show (Show select > None) first.
+- Smart plugs give on/off per set only. Colour and theme are still the same on every set that is powered.
 
 ## Troubleshooting
 
@@ -234,3 +352,6 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 | HomeKit cannot find the bridge | Confirm port 21063 is reachable from the Apple device and that `_hap._tcp` mDNS is visible on that network. On HA OS / host networking this is usually automatic. Across VLANs or a NAT container, add an mDNS reflector (or see the optional advertiser example above). |
 | Paired count dropped | Check the device-list attributes. If you ran Reset All Lights, use scan-and-bind-all or the official app, with lights close to the hub. |
 | Color looks wrong at low brightness | The hub stores pre-scaled RGB; hue recovery is lossy. |
+| `ool.flash` returns `rate_limited` or `coalesced` | Expected protection: at most 6 flashes a minute, and repeats with the same key inside the coalesce window are merged. |
+| A show will not start | Check the service error or the Show select's `last_result` attribute: unknown show, a song this setup cannot play, a step beyond `max_duration` (for example the New Year's countdown started at the wrong time), or a file error in `load_errors`. |
+| The watchdog never power-cycles | It is off by default and needs a hub power switch. Check the Watchdog sensor's `last_skip_reason`. |

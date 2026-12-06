@@ -123,6 +123,15 @@ That path does not go through the hub, so Home Assistant cannot start, stop, or 
 
 You can plug ordinary (non-smart) lights into the Lightshow Box and they will follow the show: steady when the show is on, off when the show is off, and flashing with the music. Keep each outlet within **1.25 A**, the rating marked on the four side outlets. All six outlets on the box (the four rated ones and the two corner outlets) behave this way. You cannot switch one outlet independently of the others from the app or from Home Assistant.
 
+## Controlling sets separately
+
+The hub sends every command to every paired light at once. Neither the official app nor the hub can address a single set, so different colours on different sets are not possible with one hub. Two practical options:
+
+- **A smart plug per set.** Home Assistant can switch each set's power on or off on its own (integration 0.4.0, **Light sets on smart plugs** option). Colour and theme stay the same on every powered set.
+- **A second hub.** Each hub drives the lights paired to it. Moving a set means unpairing it from one hub and pairing it to the other. Never run Reset All Lights on a two-hub site: it can reset lights paired to either hub.
+
+A smart plug on the hub's own power adapter also lets Home Assistant restart a hub that stopped answering (the optional hub watchdog).
+
 ## Reset and re-pair
 
 If a device will not join, or you need to start the show over:
