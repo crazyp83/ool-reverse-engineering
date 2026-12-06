@@ -79,14 +79,15 @@ Known opcodes (hub → devices unless noted):
 | `DD` | Clear | `FF FF DD …` | High |
 | `EF` | Ack | Both directions; `00 00 EF …` | Confirmed |
 | `F0` | Id announce | `[id \| F0 …]` or `FF FF F0 …` | Confirmed |
+| `F1` | Pair (bind) | Opcode plus a 6-byte device key and a slot byte (sent for `a5 01`), ~500 ms between keys | High |
 | `F2` | Reset sequence | Related to super-reset | High |
 | `F5` | Power | `[id \| F5 \| 00 …]` = off; `F5 01` in on/BT paths | Confirmed (off) |
-| `F9` | Bind key | Opcode plus a 6-byte device key, ~500 ms between keys | High |
+| `F9` | Unpair (unbind) | Opcode plus a 6-byte device key (sent for `a5 02`) | High |
 | `FB` | Bluetooth flag | `[… \| FB \| 0 \| 0/1 \| 0…]` | Confirmed |
 | `FD` | Control / RX | TX `FF FF FD …`; also accepted on RX | High |
 | `FE` | Broadcast | `FF FF FE …` | Confirmed |
 
-Power on does not send a lone "ON" opcode; the hub re-pushes the current theme, color, or music path. Theme and color changes go out after a short delay (about 30–50 ms). Exact bind-key byte placement and speaker beat packets still need a radio capture. Beat sync is inferred to run speaker-to-lights on this same 2.4 GHz link, not through the hub per beat.
+Power on does not send a lone "ON" opcode; the hub re-pushes the current theme, color, or music path. Theme and color changes go out after a short delay (about 30–50 ms). Exact pair/unpair key byte placement and speaker beat packets still need a radio capture. Beat sync is inferred to run speaker-to-lights on this same 2.4 GHz link, not through the hub per beat.
 
 ## UART header
 

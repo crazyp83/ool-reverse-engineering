@@ -2,6 +2,17 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.4.0 — 2026-12-06
+
+- **One command queue for the hub.** Every write (entities, services, flashes, shows, danger-zone actions) goes through a single serialised queue: at least 1 s between sessions, 5 s after a failure, no bursts. The queue remembers whether a colour or a theme was last sent (the hub's status cannot tell), snapshots power, look, music and volume before a temporary action, and restores only what changed (volume, music, look, power off last).
+- **`ool.flash`.** Flash a colour or theme 1–10 times (on/off times 0.25–10 s, off phase dark, power or none), then restore. At most 6 flashes a minute, same-key repeats inside the coalesce window are merged, stale requests (over 10 s) are dropped, and flashes are skipped while a show runs. Returns the outcome.
+- **Show engine.** `ool.run_show`, `ool.stop_show`, `ool.list_shows` and a **Show** select. A show holds one session, sends at most 4 frames a second, keeps the session alive, re-asserts the look every 2 minutes, honours `at`, `at_time`, `delay`, `wait`, `repeat` and `max_duration`, and restores the earlier state when it ends or is stopped. Shows come from the integration (**Demo**, **New Year's countdown**), from `<config>/ool_shows/*.yaml|json`, or from service data. Shows that use a song the setup cannot play are refused, and a song is checked again just before it is sent. A manual command stops a running show; danger-zone actions stop it with restore.
+- **Smart plugs per set and hub watchdog (optional).** New options: hub power switch, watchdog (off by default), failed polls before a power cycle (3), cooldown (30 min), and a set-to-plug map that adds **Set &lt;name&gt;** switches. The watchdog counts only refused or timed-out connections, turns the plug off for 10 s and on again, fires `ool_event` (`watchdog_power_cycle`, `watchdog_skipped`) and is counted by a diagnostic **Watchdog power cycles** sensor. Everything works with no plugs configured.
+- Example automations (doorbell, arrival, weather alert, team score, New Year's, watchdog notification) and two blueprints, all disabled. New `docs/custom-functions.md`.
+- **Docs fix:** RF opcode `F1` is pair (bind, sent for `a5 01`) and `F9` is unpair (unbind, sent for `a5 02`); earlier docs and the sniffer sketch had `F9` as bind. The integration only sends the TCP `a5 01` / `a5 02` frames, which were already correct, so pairing code is unchanged.
+- Connection errors now say whether the TCP connect itself failed (`stage="connect"`), which the watchdog uses.
+- New offline tests: queue, restore order, flash timing/coalescing/rate limit, show timing and the 4 frames/s cap, stop and restore, gating, `at_time` across midnight, set map, and the watchdog with a fake switch.
+
 ## 0.3.5 — 2026-12-06
 
 - **Speaker and projector compatibility.** Each paired item is classified as Operation 2 audio (product ids 32, 45, 46, 47, 53), original-6 audio (first-generation Speaker, Lightshow Box, and Projection Sets: ids 2, 3, 4, 5), or a light. Songs 7–12 are offered only when a 2024–2025 or Operation 2 hub is in use **and** an Operation 2 speaker or projector is paired. A 2023 or Tower hub stays on songs 1–6 even if an Operation 2 speaker is listed, and even if **Show all 12 songs** is on.

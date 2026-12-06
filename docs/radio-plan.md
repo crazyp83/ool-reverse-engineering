@@ -8,7 +8,7 @@ TCP already sets power, theme, color, music, and pairing. A radio capture would:
 
 - Confirm data rate, CRC, sync word, and address width
 - Show whether a stock nRF24L01+ can hear the EC24RF30P at all
-- Pin down `F9` bind-key layout and the full bind/unbind sequence
+- Pin down the `F1` pair and `F9` unpair key layouts and the full bind/unbind sequence
 - Identify speaker beat packets
 - Show how the three FCC channels are actually used
 
@@ -41,7 +41,7 @@ A useful experiment, once a listen works, is to power a spare EC24RF30P-class (o
 
 1. On-air data rate, CRC, preamble/sync, address width
 2. Whether nRF24L01+ can demodulate this traffic
-3. Exact `F9` key positions and bind/unbind sequences
+3. Exact `F1` (pair) / `F9` (unpair) key positions and bind/unbind sequences
 4. Channel use / hopping
 5. Speaker beat opcode
 6. Proven P1 pinout (related, but serial rather than RF)
