@@ -1,13 +1,7 @@
-"""Offline protocol tests. Run from the repository root:
-
-    python3 tests/test_protocol.py
-"""
-import asyncio, importlib.util, sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("p", ROOT / "custom_components/ool/protocol.py")
-p = importlib.util.module_from_spec(spec); sys.modules["p"] = p; spec.loader.exec_module(p)
+import asyncio, sys
+sys.path.insert(0, "custom_components/ool")
+import importlib.util
+spec = importlib.util.spec_from_file_location("p", "custom_components/ool/protocol.py"); p = importlib.util.module_from_spec(spec); sys.modules["p"]=p; spec.loader.exec_module(p)
 p.SESSION_GAP = p.FAILURE_GAP = 0.0   # tests reconnect constantly; the gap itself is tested in test_danger.py
 
 bad = [b"\xa6\x08", b"\xa6\x0c", b"\xa6\x0d", b"\xa6\xbb", b"\xa5\x01", b"\xa5\x02", b"\xa5\xff", b"\xa0\x02\x01k", b"\xa1\x01x", b"\xa6\x00", b"\xab", b"",

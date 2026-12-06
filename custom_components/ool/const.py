@@ -5,6 +5,7 @@ DOMAIN = "ool"
 DEFAULT_PORT = 8087
 CONF_KEY = "key"
 SCAN_INTERVAL_SECONDS = 30
+SCAN_LISTEN_SECONDS = 26.0  # app: g() at ~97*260ms; hub RF listen is 20 s
 
 THEMES: dict[int, str] = {
     0: "Christmas LightShow", 1: "Rainbow Wave", 2: "Frozen Fire", 3: "Multichange", 4: "Colour Frenzy",

@@ -159,7 +159,7 @@
       "fields": {
         "timeout": {
           "name": "Scan timeout",
-          "description": "Seconds to wait for the scan list (default 30)."
+          "description": "Seconds to listen before requesting the device list (default 26)."
         },
         "confirm": {
           "name": "Confirm",
