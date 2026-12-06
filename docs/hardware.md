@@ -4,8 +4,6 @@ Identifications come from public FCC exhibits and from static analysis of the hu
 
 Photos are not included in this repository. Use the official exhibits on [fccid.io](https://fccid.io/).
 
-For a side-by-side of every hub generation (Tower, 2023, 2024 V2, Op. 2), see [hub-versions.md](hub-versions.md).
-
 ## Related FCC IDs
 
 | FCC ID | Product (as listed) | Notes |
@@ -194,3 +192,20 @@ Hub limits: **60 items** per hub (Gemmy FAQ and the app's limit; the firmware's 
 | 54 | 12' Lighted Spheres | Décor |
 
 Ids not listed are unknown. Ids 2/3 and 32/46/47 are the speakers. The product ids that unlock Op. 2 features are 32, 45, 46, 47, and 53. The "Class" column is inferred from the name and Gemmy's product pages, not read from the device. Numbers for the Lightshow Box, projection sets, the 60-item limit, and the 216 W limit come from Gemmy's manuals and FAQ.
+
+### Official Op. 2 statements
+
+Paraphrased from the [App Store version history](https://apps.apple.com/us/app/orchestra-of-lights/id1432527373) (3.1.8 on 2025-08-29 and 3.1.9 on 2026-08-26), [orchestraoflights.com](https://orchestraoflights.com/), and Gemmy's Op. 2 press release (PR Newswire, 2026-10-23):
+
+- Songs 7–12 need two things: an **Op. 2 hub or a 2024–2025 hub** (GPO883047B, the 2024 V2, is in that group) **and** an Op. 2 speaker item.
+- The named Op. 2 speakers are the **Universal Virtuoso Speaker** (six plug-in ports; successor to the Lightshow Box) and the **Illuminations Merry Moves Spotlight Set** (FCC ID [GPO882350](https://fccid.io/GPO882350)).
+- During those new songs, previous-generation items are described as glowing warm / complementary white.
+- The Op. 2 hub is said to control up to 60 items and the collection is sold at Lowe's.
+- 2026 items called out officially include the Curtain Light (12 animated scenes), Starburst, Christmas Bulb blow mold, a 6-ft Christmas Tree, a Spheres set, C9, icicle and rope strings, and Snowflake, Candy Cane, and Arch pathway markers.
+- App Store 3.1.8 notes 2025 hub enhancements: faster scanning, and faster binding and super-reset. 3.1.9 is the Op. 2 app release.
+
+This is why the integration hides songs 7–12 until an Op. 2-capable speaker or projector (product ids 32, 45, 46, 47, or 53) is in the paired list: the songs live in the speaker, not in the hub.
+
+### Op. 2 hub (model 881995) — no public internals
+
+Model **881995** (Lowe's item 8251727) is the current hub on [the official products page](https://orchestraoflights.com/products/). There is **no FCC grant** under that model number, and a 2026-12-06 search of FCC/ISED listings, YouTube, Reddit, Lowe's, GitHub, Hackaday, and image queries found **no teardown or internal photos**. Official marketing photos show only the closed case (white "Op.2" lid, gold sides, Ethernet, 5 V barrel, reset button, external antenna, two LEDs). Chips are unknown. See [hub-versions.md](hub-versions.md#op-2-hub-881995--teardown-search-2026-12-06).

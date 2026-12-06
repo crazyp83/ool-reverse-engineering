@@ -2,7 +2,7 @@
 
 Research date: 2026-12-06. This page compares the Gemmy Orchestra of Lights hub generations using public FCC filings, public app builds, the public update CDN, and static analysis of firmware images taken from those app builds. No firmware, manual text, or photos are included in this repository.
 
-Labels: **[C]** confirmed (source named) · **[I]** inferred · **[U]** unknown / not found. The "reference hub" is the Ethernet ESP32 hub used for the live tests in this project. Firmware images were obtained from public app builds and from the app's public update URL with plain HTTP requests; nothing in this analysis was sent to a hub.
+Labels: **[C]** confirmed (source named) · **[I]** inferred · **[U]** unknown / not found. The "reference hub" is the Ethernet ESP32 hub used for the live tests in this project. Its label was photographed on 2026-12-06 and reads **FCC ID GPO883047B, model 883047** [C]. Firmware images were obtained from public app builds and from the app's public update URL with plain HTTP requests; nothing in this analysis was sent to a hub.
 
 ---------------------------------------------------------------------
 
@@ -20,9 +20,25 @@ There are **three hub grants and four hub "generations" on the shelf**:
 Most important differences:
 1. **Gen 1 is a different computer.** Realtek Ameba RTL8195A firmware (Realtek SDK, own images) vs ESP32 ESP-IDF firmware. Nothing in this project's ESP32 firmware/RF analysis applies to Gen 1 [C: images].
 2. **The ESP32 hubs share hardware lineage but their firmware was rebuilt between 5.6.3 (Dec 2023) and 5.7.2 (Jan 2025)**: old ESP-IDF tree → ESP-IDF v5.3.1 `ool_gen2`; NimBLE → Bluedroid; log text removed; local HTTP update from the phone → HTTPS update from a CDN; legacy AWS endpoint → ATS endpoint; frame handler restructured [C: image strings/disassembly].
-3. **The 12-slot playlist (`aa 06`) does not exist in the 2023 firmware line (≤ 5.6.3)**; the app only uses it when radio-version ≥ 3 and the hub version string sorts after "5.7.2" [C: app code + 5.6.3 disassembly]. The Home Assistant integration in this repo sends `aa 06` unconditionally, so playlist editing is **unverified/likely broken on ≤5.7.2 hubs** — see §9.
+3. **The 12-slot playlist (`aa 06`) does not exist in the 2023 firmware line (≤ 5.6.3)**; the app only uses it when radio-version ≥ 3 and the hub version string sorts after "5.7.2" [C: app code + 5.6.3 disassembly]. Integration **0.3.4** follows that rule and falls back to the 6-slot frame otherwise.
 4. **Update channels differ per generation and per app era.** Today's app has exactly one update URL, serves only ESP32 hubs, and the file behind it is byte-identical to the 5.8.3 image bundled in app 4.3.x. Gen 1 can no longer be updated from the current app [C: app code, download].
 5. **"Hub version 2" firmware = the 5.8.3 image the reference hub runs.** There is no separate, newer Op.2-hub image on the CDN or in any app build [C for the URL/app set tried; I for "Op.2 hub runs the same lineage"].
+
+
+### Official Op. 2 statements (marketing and app notes)
+
+Paraphrased only; sources are the [App Store version history](https://apps.apple.com/us/app/orchestra-of-lights/id1432527373) (3.1.8 on 2025-08-29 and 3.1.9 on 2026-08-26), [orchestraoflights.com](https://orchestraoflights.com/) (products, FAQ, and the Op.2 quick-start guide), and Gemmy's Op. 2 press release (PR Newswire, 2026-10-23).
+
+- Songs 7–12 need **both** a capable hub and a capable speaker. The official notes allow an **Op. 2 hub or a 2024–2025 hub** (the reference unit, GPO883047B, is in the latter group) **and** an Op. 2 speaker item [C: App Store 3.1.9; same point in the press release].
+- The named Op. 2 speaker items are the **Universal Virtuoso Speaker** (six plug-in ports; the Op. 2 successor to the Lightshow Box) and the **Illuminations Merry Moves Spotlight Set** (FCC ID GPO882350) [C: App Store 3.1.9, product pages, GPO882350 grant].
+- During the six new songs, previous-generation lights are described as glowing warm / complementary white [C: App Store 3.1.9]. That matches the integration's song gate: a first-generation Lightshow Box stays on songs 1–6.
+- The press release says the Op. 2 hub can control up to **60 items** and that the line is sold at Lowe's [C: PR Newswire 2026-10-23]. The same 60-item figure appears in Gemmy's FAQ for current hubs.
+- 2026 items called out in the official materials include the Curtain Light (12 animated scenes), Starburst, Christmas Bulb blow mold, a 6-ft Christmas Tree, a Spheres set, C9, icicle and rope strings, and Snowflake, Candy Cane, and Arch pathway markers [C: Op.2 QSG model table; press release].
+- App Store 3.1.8 (2025-08-29) lists 2025 hub enhancements: faster scanning, and faster binding and super-reset. It also says 2024-and-newer hubs can receive an over-the-air update to those enhancements. 3.1.9 (2026-08-26) is the Op. 2 app release [C: App Store version history].
+
+### No public teardown of the Op. 2 hub (881995)
+
+A search on 2026-12-06 found **no internal photos, board shots, or chip identifications** for model **881995**. Details and sources are in §10. Official marketing photos show only the closed case: a white top marked "Op.2", gold sides, Ethernet, a 5 V barrel jack, a reset button, an external antenna, and two status LEDs [C: orchestraoflights.com product photo `881995_LowesOOLOp2Hub`].
 
 ---------------------------------------------------------------------
 
@@ -34,7 +50,7 @@ Source for the list of grants: https://fccid.io/GPO (53 GPO IDs, fetched 2026-12
 |---|---|---|---|---|
 | FCC ID | GPO114357 [C] | GPO883047 [C] | GPO883047B [C] | none found [C] |
 | Grant date | 2018-07-02 [C] | 2023-04-14 [C] | 2024-05-21 [C] | – |
-| Marketed model / item | 114357 / 1041156 [C: 2018 QSG] | 883047 / Lowe's 5014124659 [C] | 883047 (same) [C: Lowe's lists one number] | 881995 / 8251727 [C: Op.2 QSG] |
+| Marketed model / item | 114357 / 1041156 [C: 2018 QSG] | 883047 / Lowe's 5014124659 [C] | 883047 (same marketed number) [C]; the reference unit's label is GPO883047B / 883047 [C: 2026-12-06 photo] | 881995 / 8251727 [C: Op.2 QSG] |
 | Colour | – | black [C: FCC / retail photos] | black | white [C: QSG photo] |
 | PCB silk | not read | SM-883047_V11, sticker "HUB 8M 5.1.7 003" [C: GPO883047 int. photos] | ECB83047 [C: GPO883047B int. photos] | unknown |
 | Test lab | – | Shenzhen STS, report STS2302053 [C] | Shenzhen STS, STS2403106W01/02/03 [C] | – |
@@ -236,20 +252,18 @@ Not done / needs more: function-level diff of 5.7.2 vs 5.8.3 (needs a Ghidra pas
 
 | Hub | Verdict | Why |
 |---|---|---|
-| Gen 2b / 2a on **5.8.3** (reference hub, Ethernet) | **known** | live-tested end to end |
-| Gen 2 on **5.7.2** | likely | same rebuilt firmware lineage; but the app treats 5.7.2 as "6-slot" (`> "5.7.2"` gate) while the integration's docstring says "12-slot preferred on ≥ 5.7.2" and sends `aa 06` always → **mismatch to fix** |
-| Gen 2a on **5.5.x–5.6.3** (2023 hub not yet updated) | likely for power/colour/theme/music/timer/clock/status (`aa` 1,2,3,5,e0,e1 and `a6`/`a5`/`a0`/`a1` families exist in 5.6.3); **playlist editing will fail** (no `aa 06`; the 5.6.3 handler logs "Command 0xaa Error" and sends a short reply for unknown types [I]) | disassembly of 5.6.3 |
-| **Op.2 hub 881995** | unknown, likely | no separate image; same lineage assumed |
-| Gen 1 **Tower 3.x** | unknown | different SoC; port/opcodes unverified; no maintainer owns one |
-
-Recommended integration change (not made): read the version from `a6 02`; if radio byte ≥ 3 and version string > "5.7.2" use `body_playlist12`, else use `body_playlist6` (and only slots 1–6); refuse to claim support for `3.x`.
+| Gen 2b on **5.8.3** (reference hub, Ethernet, label GPO883047B) | **known** | live-tested end to end |
+| Gen 2 on **5.7.2** | likely | same rebuilt firmware lineage. Integration 0.3.4 uses the 6-slot playlist frame, matching the app (`> "5.7.2"`) |
+| Gen 2a on **5.5.x–5.6.3** (2023 hub not yet updated) | likely for power/colour/theme/music/timer/clock/status (`aa` 1,2,3,5,e0,e1 and `a6`/`a5`/`a0`/`a1` families exist in 5.6.3). Playlist editing uses the 6-slot frame from 0.3.4 | disassembly of 5.6.3; integration fix |
+| **Op.2 hub 881995** | unknown, likely | no separate firmware image or internals; official notes treat it as able to play the new songs when an Op. 2 speaker is present |
+| Gen 1 **Tower 3.x** | unknown / untested | different SoC; port/opcodes unverified. 0.3.4 logs a warning and marks it untested if one is detected |
 
 ---------------------------------------------------------------------
 
 ## 10. Open unknowns
 
-1. Op.2 hub (881995): FCC grant, board, chip, firmware version it ships with.
-2. Which grant covers a given hub (883047 vs 883047B): check the ID label on the unit.
+1. Op.2 hub (881995): FCC grant, board, chip, and the firmware version it ships with. A 2026-12-06 search found no grant and no teardown (see below).
+2. The reference hub is GPO883047B / 883047 by its label [C]. Other units sold as 883047 may still be the 2023 non-B board; check the label.
 3. GPO883047B user manual and GPO114357 user manual not downloaded (manual text of 883047B could differ in range/user limits).
 4. Gen-1: TCP 8087 / opcode set / timer behaviour; whether `a6 02` carries a radio byte.
 5. What exactly 5.7.2 → 5.8.3 changed (function diff); what shipped between 5.6.3 and 5.7.2 (no images).
@@ -258,6 +272,23 @@ Recommended integration change (not made): read the version from `a6 02`; if rad
 8. Meaning of the radio byte values (0, ≥3, 4) beyond the app's gating.
 9. A 2021 hub, if it exists (Op.2 QSG "Hubs 2021 and newer").
 10. Whether the iOS app uses a different update channel (not downloadable here).
+
+
+### Op. 2 hub 881995 — teardown search (2026-12-06)
+
+No internal photos or chip identifications were found. Sources checked:
+
+| Source | Result |
+|---|---|
+| [fccid.io/GPO](https://fccid.io/GPO) (all 53 GPO grants, including 2025–2026) | Hub grants remain only GPO114357, GPO883047, and GPO883047B. No GPO881995, and no 2025–2026 grant titled as a hub. 2026 GPO filings found were GPO882350 (Merry Moves projector) and GPO888552 (Hollygram), plus GPO885452 (AppLights, 2025) |
+| Direct queries for "881995" + FCC ID, and fcc.report | No matching grant. HomeLab-jay's README attributes model 881995 to GPO883047/B; that is unverified and is not a filing for 881995 |
+| ISED Canada Radio Equipment List | The public search UI returned HTTP 503 on this date (Sunday maintenance window). No IC number for 881995 was found in earlier notes or in web search |
+| YouTube (official help channel, range-mod / unboxing videos, queries for teardown / "inside the hub" / PCB / 881995) | Official setup videos and community range-mod videos of the **2023/2024** black hubs. No Op. 2 hub board shots. A video of opening a 2023/2024 hub to fit an antenna adapter is not a 881995 teardown |
+| Reddit (r/ChristmasLights, r/homeassistant, r/esp32 and general queries) | No OOL hub teardown threads found |
+| Lowe's | The 883047 black hub page (item 5014124659) is the 2024-era listing and was out of stock / no longer sold. No internals in that Q&A. A live page for item 8251727 (881995) was not retrieved in this pass |
+| GitHub, Hackaday, Facebook, image-style queries ("Orchestra of Lights hub teardown", "inside", "PCB", "881995") | No board photos. Official site product shots only |
+| Official marketing photos (`881995_LowesOOLOp2Hub` on orchestraoflights.com) | Closed-case pack shot only: white "Op.2" lid, gold sides, Ethernet, 5 V barrel, reset, external antenna, two LEDs. No chips visible |
+| App / CDN firmware | iOS latest is **3.1.9** (2026-08-26); no 3.2.x build was listed. Android latest in public mirrors is **4.3.6 / 4.3.7**, whose bundled `ota.bin` and the live CDN file `https://cdndraw.echo-xm.com/ool_ota.bin` are both hub firmware **5.8.3**. No newer Op. 2-only image was found, so the 881995 firmware is still unknown |
 
 ---------------------------------------------------------------------
 

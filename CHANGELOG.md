@@ -2,6 +2,14 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.3.4 — 2026-12-06
+
+- **Playlist frame matches the official app.** The 12-slot `aa 06` write is used only when the hub's radio version (the 4th data byte of `a6 02`) is 3 or higher **and** the firmware version string sorts after "5.7.2". Otherwise the 6-slot `aa 05` frame is used. Firmware 5.7.2 itself stays on 6 slots. Playlist slots 7–12 are marked unavailable on those hubs, and `set_playlist` will not write a 7th occupied slot.
+- The Firmware sensor and diagnostics now report hub generation (V2, 2023, or Tower), radio version, playlist slot count, expected TCP client limit (1 on 5.7.2+, up to 3 on 5.5–5.6), and the historical firmware-update opcode (`a6 0b` or `a6 bb`). Both update opcodes remain hard-blocked.
+- A Tower hub (3.x) or a radio version below 3 is logged as untested and flagged in diagnostics.
+- The reference hub used in this project is confirmed FCC ID GPO883047B, model 883047, by its label.
+- Offline tests cover fake hubs at 5.6.3, 5.7.2, 5.8.3, and radio byte < 3.
+
 ## 0.3.3 — 2026-12-06
 
 - **Song gating matches the official app.** Songs 7–12 (ids 6–11) are offered only when the paired-device list includes an Operation 2-capable device (product ids 32, 45, 46, 47, or 53). Otherwise the speaker source list, playlist slot selects, `play_song`, and `set_playlist` are limited to songs 1–6, and higher numbers are rejected with a clear error. The check is redone whenever the device list refreshes.
