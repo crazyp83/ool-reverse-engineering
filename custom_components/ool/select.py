@@ -59,7 +59,7 @@ class OOLMusicMode(OOLEntity, SelectEntity):
 
 
 class OOLPlaylistSlot(OOLEntity, SelectEntity):
-    """One of the hub's 12 playlist slots. Empty is 0xFF. Changing a slot writes the full 12-slot list."""
+    """One of the hub's playlist slots. Empty is 0xFF. Changing a slot writes the full list (6 or 12 slots, per firmware)."""
 
     _attr_icon = "mdi:playlist-music"
     _attr_entity_registry_enabled_default = True
@@ -68,6 +68,16 @@ class OOLPlaylistSlot(OOLEntity, SelectEntity):
         super().__init__(coordinator, f"playlist_slot_{index + 1}")
         self._index = index
         self._attr_name = f"Playlist slot {index + 1}"
+
+    @property
+    def available(self) -> bool:
+        if not super().available:
+            return False
+        # Slots 7-12 exist as entities for a stable unique_id, but are unavailable
+        # on hubs that only accept the 6-slot playlist frame.
+        if self._index >= 6 and not self.coordinator.hub_info["supports_playlist12"]:
+            return False
+        return True
 
     @property
     def options(self) -> list[str]:
@@ -90,8 +100,14 @@ class OOLPlaylistSlot(OOLEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         if option == UNAVAILABLE_OP2:
             raise ServiceValidationError(op2_song_blocked_message())
-        songs = list(self.coordinator.data.songs)[:12] + [EMPTY_SLOT] * 12
-        songs = songs[:12]
+        slots = self.coordinator.hub_info["playlist_slots"]
+        if self._index >= slots:
+            raise ServiceValidationError(
+                f"Playlist slot {self._index + 1} is not available on this hub firmware "
+                "(the 12-slot command needs firmware newer than 5.7.2 and radio version 3 or higher)"
+            )
+        songs = list(self.coordinator.data.songs)[:slots] + [EMPTY_SLOT] * slots
+        songs = songs[:slots]
         if option == EMPTY_OPTION:
             songs[self._index] = EMPTY_SLOT
         else:
@@ -99,4 +115,4 @@ class OOLPlaylistSlot(OOLEntity, SelectEntity):
             if option not in allowed:
                 raise ServiceValidationError(f"Unknown or unavailable song: {option}")
             songs[self._index] = allowed[option]
-        await self.coordinator.async_send([p.body_playlist12(songs)])
+        await self.coordinator.async_send([self.coordinator.playlist_frame(songs)])

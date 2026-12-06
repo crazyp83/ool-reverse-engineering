@@ -22,7 +22,8 @@ from .const import (
     SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH,
     op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
-    DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState)
+    DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
+    body_playlist, classify_hub)
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.MEDIA_PLAYER, Platform.SENSOR, Platform.SWITCH, Platform.TIME]
@@ -188,6 +189,14 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         if sid >= 6 and not self.songs_unlocked:
             raise ServiceValidationError(op2_song_blocked_message())
 
+    @property
+    def hub_info(self) -> dict:
+        return classify_hub(self.client.version, self.client.radio_version)
+
+    def playlist_frame(self, songs) -> bytes:
+        """6-slot or 12-slot playlist body, following the official app's version gate."""
+        return body_playlist(songs, self.client.version, self.client.radio_version)
+
     async def async_send(self, bodies: list[bytes]) -> None:
         """Send frame bodies in one session and publish the resulting hub state.
 
@@ -311,7 +320,7 @@ def _as_song_list(raw):
 
 
 async def _async_set_playlist(call: ServiceCall) -> None:
-    """songs is a list of 1-12 (app song numbers). 0 is an empty slot. Padded to 12."""
+    """songs is a list of 1-12 (app song numbers). 0 is an empty slot. Length follows the hub (6 or 12)."""
     from . import protocol as p
     raw = _as_song_list(call.data.get("songs"))
     if not isinstance(raw, list):
@@ -328,13 +337,20 @@ async def _async_set_playlist(call: ServiceCall) -> None:
             ids.append(n - 1)
         else:
             raise ServiceValidationError(f"song number {n} is not 0 or 1-12")
-    if len(ids) > 12:
-        raise ServiceValidationError("A playlist can have at most 12 slots")
     coordinator = _coordinator(call.hass)
+    slots = coordinator.hub_info["playlist_slots"]
+    if len(ids) > slots:
+        extra = ids[slots:]
+        if any(s != p.EMPTY_SLOT for s in extra):
+            raise ServiceValidationError(
+                f"This hub firmware only supports a {slots}-slot playlist "
+                "(the 12-slot command needs firmware newer than 5.7.2 and radio version 3 or higher)"
+            )
+        ids = ids[:slots]
     for sid in ids:
         if sid != p.EMPTY_SLOT:
             coordinator.require_playable_song(sid)
-    await coordinator.async_send([p.body_playlist12(ids)])
+    await coordinator.async_send([coordinator.playlist_frame(ids)])
 
 
 def _devices_response(res: OOLDevices | None) -> dict:

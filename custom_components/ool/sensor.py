@@ -56,6 +56,19 @@ class OOLFirmware(OOLEntity, SensorEntity):
     def native_value(self) -> str | None:
         return self.coordinator.data.version
 
+    @property
+    def extra_state_attributes(self) -> dict:
+        info = self.coordinator.hub_info
+        attrs = {
+            "generation": info["generation"],
+            "radio_version": info["radio_version"],
+            "playlist_slots": info["playlist_slots"],
+            "max_tcp_clients": info["max_tcp_clients"],
+            "untested": info["untested"],
+            "firmware_update_frame": info["firmware_update_frame"],
+        }
+        return attrs
+
 
 class OOLPairedDevices(OOLEntity, SensorEntity):
     """Number of lights/speakers/projectors paired (bound) to the hub, from the read-only a5 00 01 list.

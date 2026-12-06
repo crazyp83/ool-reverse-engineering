@@ -361,8 +361,85 @@ def body_playlist6(songs) -> bytes:
 
 
 def body_playlist12(songs) -> bytes:
-    """aa 00 00 06 00 s1..s12. Empty slot = 0xFF. Preferred on firmware >= 5.7.2."""
+    """aa 00 00 06 00 s1..s12. Empty slot = 0xFF.
+
+    Send this only when supports_playlist12() is true: radio byte >= 3 and the
+    version string sorts *after* "5.7.2" (the official app's rule). Firmware
+    5.7.2 itself stays on the 6-slot frame.
+    """
     return bytes([OP_SET, 0, 0, 0x06, 0] + _playlist_slots(songs, 12))
+
+
+PLAYLIST12_VERSION_GATE = "5.7.2"
+
+
+def supports_playlist12(version: str | None, radio_version: int | None) -> bool:
+    """True when the official app would write the 12-slot playlist (`aa 06`).
+
+    The app gate is: `24g_ver` (the fourth byte of the `a6 02` reply) >= 3
+    AND `version.compareToIgnoreCase("5.7.2") > 0`. That is a lexical compare,
+    so "5.7.2" itself is 6-slot, and a future "5.10.0" would also sort as 6-slot.
+    """
+    if radio_version is None or radio_version < 3:
+        return False
+    if not version:
+        return False
+    return version.casefold() > PLAYLIST12_VERSION_GATE.casefold()
+
+
+def body_playlist(songs, version: str | None = None, radio_version: int | None = None) -> bytes:
+    """Pick the 12-slot or 6-slot playlist frame using the official app's rule."""
+    if supports_playlist12(version, radio_version):
+        return body_playlist12(songs)
+    return body_playlist6(songs)
+
+
+def classify_hub(version: str | None, radio_version: int | None) -> dict:
+    """Describe a hub from its `a6 02` version string and radio byte.
+
+    Labels match the public hub-versions doc. Firmware-update opcodes listed
+    here are informational; both `a6 0b` and `a6 bb` stay hard-blocked.
+    """
+    ver = version or ""
+    radio = radio_version
+    untested = False
+    parts = _version_tuple(ver) if ver else (0,)
+    if ver.startswith("3") or (ver and parts and parts[0] == 3):
+        generation = "Tower (3.x, unsupported/untested)"
+        generation_id = "tower"
+        untested = True
+        max_clients = None
+        update_frame = "a6 0b"
+    elif ver and parts >= (5, 7, 2):
+        generation = "V2 (5.7.2+)"
+        generation_id = "v2"
+        max_clients = 1
+        update_frame = "a6 bb"
+    elif ver.startswith("5"):
+        generation = "2023 (5.5–5.6)"
+        generation_id = "2023"
+        max_clients = 3
+        update_frame = "a6 0b"
+    else:
+        generation = "Unknown" if not ver else f"Unknown ({ver})"
+        generation_id = "unknown"
+        untested = True
+        max_clients = None
+        update_frame = "a6 bb"
+    if radio is not None and radio < 3:
+        untested = True
+    playlist12 = supports_playlist12(version, radio)
+    return {
+        "generation": generation,
+        "generation_id": generation_id,
+        "untested": untested,
+        "playlist_slots": 12 if playlist12 else 6,
+        "supports_playlist12": playlist12,
+        "max_tcp_clients": max_clients,
+        "firmware_update_frame": update_frame,
+        "radio_version": radio,
+        "version": version,
+    }
 
 
 # ------------------------------------------------------------------ state
@@ -556,6 +633,8 @@ class OOLClient:
         self.tz = tz  # tzinfo or callable -> tzinfo for the clock sent in the hello (None = process time zone)
         self._lock = asyncio.Lock()
         self.version: str | None = None
+        self.radio_version: int | None = None
+        self._untested_warned = False
 
     async def _handshake(self, s: _Session) -> None:
         await s.send(body_hello(tz=self.tz))
@@ -570,6 +649,9 @@ class OOLClient:
         v = await s.wait_for(lambda f: f[:2] == bytes([OP_QUERY, 0x02]), 1.0)
         if v is not None and len(v) >= 5:
             self.version = f"{v[2]}.{v[3]}.{v[4]}"
+        if v is not None and len(v) >= 6:
+            self.radio_version = v[5]
+        self._maybe_warn_untested()
 
     async def _status(self, s: _Session) -> OOLState:
         await s.send(body_status())
@@ -579,6 +661,7 @@ class OOLClient:
         st = parse_status(raw)
         assert st
         st.version = self.version
+        st.radio_version = self.radio_version
         await s.send(body_rssi())
         r = await s.wait_for(lambda f: f[:2] == bytes([OP_QUERY, 0x0A]), 0.6)
         if r is not None and len(r) >= 3 and r[2] != 0xFF:
@@ -611,6 +694,24 @@ class OOLClient:
                 finally:
                     await s.close()
         raise last or OOLConnectionError("failed")
+
+    @property
+    def hub_info(self) -> dict:
+        return classify_hub(self.version, self.radio_version)
+
+    def _maybe_warn_untested(self) -> None:
+        info = self.hub_info
+        if self._untested_warned or not info["untested"]:
+            return
+        self._untested_warned = True
+        _LOGGER.warning(
+            "OOL hub firmware %s (radio %s) is classified as %s and is untested. "
+            "Tower hubs (firmware 3.x) and hubs whose radio version is below 3 may not "
+            "speak the same local protocol. Playlist editing uses the 6-slot frame on this hub.",
+            info["version"] or "unknown",
+            info["radio_version"] if info["radio_version"] is not None else "unknown",
+            info["generation"],
+        )
 
     async def async_get_state(self, attempts: int = 2) -> OOLState:
         return await self._run([], attempts)
