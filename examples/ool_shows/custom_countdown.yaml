@@ -1,0 +1,17 @@
+# Template: a countdown to a time you choose. Copy to <config>/ool_shows/, rename, and change the
+# name and the three times (start the show a few minutes before the "zero" time, for example from
+# an automation). For a one-off date it is easier to call ool.run_countdown with a target.
+name: My countdown
+description: Countdown to 20:00 with a final lightshow (edit the times).
+max_duration: 900
+restore: true
+steps:
+  - power: true
+  - holiday_theme: true          # today's holiday theme when Auto holiday is on, else Christmas LightShow
+  - {at_time: "19:59:50", color: red, label: "10"}
+  - {at_time: "19:59:52", color: orange, label: "8"}
+  - {at_time: "19:59:54", color: yellow, label: "6"}
+  - {at_time: "19:59:56", color: green, label: "4"}
+  - {at_time: "19:59:58", color: blue, label: "2"}
+  - {at_time: "20:00:00", theme: Colour Frenzy, label: zero}
+  - wait: 60

@@ -1,0 +1,43 @@
+blueprint:
+  name: Orchestra of Lights - countdown to a date and time
+  description: >
+    Starts ool.run_countdown ten minutes before a date-and-time helper (input_datetime),
+    for birthdays, arrivals, game kick-off or any other moment.
+  domain: automation
+  input:
+    target_helper:
+      name: Target (input_datetime with date and time)
+      selector:
+        entity:
+          domain: input_datetime
+    theme:
+      name: Starting theme
+      default: Gold
+      selector:
+        text: {}
+    final_theme:
+      name: Final theme
+      default: Colour Frenzy
+      selector:
+        text: {}
+    song:
+      name: Song at zero (0 = none)
+      default: 0
+      selector:
+        number: {min: 0, max: 12}
+mode: single
+trigger:
+  - platform: time
+    at: !input target_helper
+    offset: "-00:10:00"
+variables:
+  helper: !input target_helper
+  song_no: !input song
+action:
+  - service: ool.run_countdown
+    data:
+      target: "{{ states(helper) }}"
+      name: "Countdown"
+      theme: !input theme
+      final_theme: !input final_theme
+      song: "{{ song_no if song_no | int(0) > 0 else none }}"

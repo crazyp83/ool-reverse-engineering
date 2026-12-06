@@ -2,6 +2,18 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.5.0 — 2026-12-06
+
+- **Mixed scenes and holidays.** New options page with **Hue lights** and **WLED lights** lists, **Game Day team colours**, **Auto holiday theme** (off by default) and **Quiet hours**. `ool.apply_theme` applies one of nine themes (Christmas, New Year, Valentine's Day, St. Patrick's Day, Easter, July 4th, Halloween, Thanksgiving, Game Day) to the display and the other lights, or `today`'s theme. New **Holiday theme** sensor and `holiday_theme: true` show step.
+- **Sync other lights to music** switch (off by default): Hue/WLED lights pulse on whole beats of an estimated per-song tempo while an OOL song plays (Hue at most 1 update/s per light, WLED 2/s), then go back to how they were. Does nothing with no lights configured.
+- **Countdowns.** `ool.run_countdown` (target up to 1 h 50 min away, start/final looks, optional song, hold time) on the show engine; new **Christmas morning** show, a custom-date template and a countdown blueprint.
+- **Quiet hours.** Play and resume frames are refused during the window (entities, services, shows and countdowns); pause and volume still work.
+- **Smarter schedules.** Example automations (only when home, stop in rain or wind, calmer after 10 PM, quiet-hours music block, Christmas morning, daily holiday theme, Game Day) and a smart-schedule blueprint, all disabled.
+- **xLights / FPP bridge v1** (off by default): DDP or E1.31 receiver, configurable port, universe and start channel, optional power and theme channels. One held session, at most 4 frames/s with the latest value winning, yields to any other command and restores the earlier look after 5 s of silence. `tools/ool_bridge_send.py` test sender.
+- **Siri / Apple Home.** `examples/homekit_scenes.yaml` (Start Light Show, Party Mode, Movie Night, Holiday Theme, Stop Show). New option **Keep HomeKit bridge in sync** rewrites a UI HomeKit Bridge's include list to every OOL entity plus `ool_` / "OOL" scripts and scenes (never the danger zone), on start-up and when entities change, refusing more than 149 accessories; YAML bridges are documented with `include_entity_globs`. No re-pairing either way.
+- **Fixes.** Unloading or reloading the entry raised `TypeError: a coroutine was expected` (unload callbacks now return coroutines). Restoring a theme after a colour flash, show or bridge session now also puts back the hub's stored colour and brightness.
+- New offline tests: themes and the holiday calendar, apply plans, tempo limits, quiet-hour windows, DDP/E1.31 parsing and the bridge over real UDP, countdown timing, the holiday show step, music sync limits and the HomeKit sync planner.
+
 ## 0.4.0 — 2026-12-06
 
 - **One command queue for the hub.** Every write (entities, services, flashes, shows, danger-zone actions) goes through a single serialised queue: at least 1 s between sessions, 5 s after a failure, no bursts. The queue remembers whether a colour or a theme was last sent (the hub's status cannot tell), snapshots power, look, music and volume before a temporary action, and restores only what changed (volume, music, look, power off last).

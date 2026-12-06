@@ -1,0 +1,76 @@
+blueprint:
+  name: Orchestra of Lights - smart evening show
+  description: >
+    Runs a show (or the light) at a time only when someone is home and the weather is calm,
+    uses a calmer theme after a late hour, and stops the show if rain or high wind starts.
+  domain: automation
+  input:
+    start_time:
+      name: Start time
+      default: "17:00:00"
+      selector:
+        time: {}
+    show:
+      name: Show to run (empty = just turn the light on with the holiday theme)
+      default: ""
+      selector:
+        text: {}
+    presence:
+      name: Someone home (person, group or zone entity; zone counts people)
+      selector:
+        entity: {}
+    weather:
+      name: Weather entity
+      selector:
+        entity:
+          domain: weather
+    max_wind:
+      name: Stop above this wind speed (weather entity's unit)
+      default: 40
+      selector:
+        number: {min: 5, max: 150}
+    late_hour:
+      name: Calmer theme after
+      default: "22:00:00"
+      selector:
+        time: {}
+mode: restart
+trigger:
+  - platform: time
+    at: !input start_time
+    id: start
+  - platform: state
+    entity_id: !input weather
+    id: weather
+variables:
+  presence_entity: !input presence
+  weather_entity: !input weather
+  wind_limit: !input max_wind
+  show_name: !input show
+  late: !input late_hour
+  someone_home: >
+    {{ states(presence_entity) in ['home', 'on'] or (states(presence_entity) | int(0) > 0) }}
+  bad_weather: >
+    {{ states(weather_entity) in ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'snowy-rainy', 'hail', 'windy', 'windy-variant', 'exceptional']
+       or (state_attr(weather_entity, 'wind_speed') | float(0)) > wind_limit }}
+action:
+  - choose:
+      - conditions: "{{ trigger.id == 'weather' and bad_weather }}"
+        sequence:
+          - service: ool.stop_show
+            data: {restore: true}
+      - conditions: "{{ trigger.id == 'start' and someone_home and not bad_weather }}"
+        sequence:
+          - if: "{{ now().strftime('%H:%M:%S') >= late }}"
+            then:
+              - service: light.turn_on
+                target: {entity_id: light.orchestra_of_lights_hub}
+                data: {effect: Warm White, brightness: 90}
+            else:
+              - if: "{{ show_name != '' }}"
+                then:
+                  - service: ool.run_show
+                    data: {show: "{{ show_name }}"}
+                else:
+                  - service: ool.apply_theme
+                    data: {theme: today}
