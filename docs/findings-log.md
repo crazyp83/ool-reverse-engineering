@@ -59,6 +59,18 @@ Source analysis plus a few gentle live reads (at least 2.5 s between sessions; n
 - **Clock and DST.** The hub has no DST logic and fires its timer on exact local hh:mm. The integration now sends Home Assistant's time zone offset on every connection (`01 05` winter, `01 04` summer in America/New_York).
 - **Device types.** The app has names only; no capability data exists in the app or the firmware. Table added to [hardware.md](hardware.md#device-types).
 
+## 2026-12-06 — Songs confirmed by ear; integration 0.3.3
+
+A recording of a live play-through (volume 10, about 8 seconds each, then pause and resume) confirmed:
+
+- Wire ids 0–5 on a first-generation Lightshow Box (product id 3): Jingle Bells (instrumental), Classic Christmas Medley (opens with Joy to the World), Bell Carol (Carol of the Bells), Dance of the Sugar Plum Fairy, Deck the Halls, Religious Medley (opens with Away in a Manger).
+- Ids 6–10 were completely silent, even though the hub accepted and echoed each command. Id 11 was not in the recording; treated as silent, matching the official app's gate.
+- Pause then `aa 00 00 01 03` resumes mid-track, confirmed by ear.
+
+Integration 0.3.3 now hides songs 7–12 unless the paired-device list includes product id 32, 45, 46, 47, or 53, or the **Show all 12 songs** option is on. A leftover Operation 2 id in a gen-1 playlist shows as Unavailable (Op.2 song).
+
+The documented example group id was changed from a live suffix to the clearly fake value `12 34`.
+
 ## Still parked
 
 Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md).

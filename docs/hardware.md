@@ -65,7 +65,7 @@ The 10-byte buffer the hub clocks to the module, confirmed from firmware:
 ```
 
 - Broadcast / wildcard address: `FF FF`
-- Hub/group short address: the same 2-byte group id used on the TCP device list (big-endian u16). Documentation uses `12 34` as an **example** of the format. That short id is not simply the last two bytes of the Ethernet MAC.
+- Hub/group short address: the same 2-byte group id used on the TCP device list (big-endian u16). Documentation uses the clearly fake value `12 34` as an **example** of the format. The live group id is the low 16 bits of the hub's Wi-Fi station MAC (the Ethernet MAC is that address plus 3 on this ESP32).
 - Special reply path also uses `00 00` with opcode `EF`
 
 Known opcodes (hub → devices unless noted):
@@ -129,7 +129,7 @@ Hub limits: **60 items** per hub (Gemmy FAQ and the app's limit; the firmware's 
 |----|----------|-------|-------|
 | 1, 14 | Lightshow Tree | Tree | |
 | 2 | Speaker | **Speaker** | Bluetooth speaker |
-| 3 | Lightshow Box | **Speaker + 6 outlets** | The Lightshow Box with Speaker: 6 hub-switched outlets, Bluetooth, built-in songs 0–5, keypad timer |
+| 3 | Lightshow Box | **Speaker + 6 outlets** | The Lightshow Box with Speaker: 6 hub-switched outlets, Bluetooth, built-in songs 0–5, keypad timer. Confirmed 2026-12-06: ids 0–5 play the original six songs; ids 6–10 were silent (id 11 not captured, treated as silent) |
 | 4 | Projection Set of 5 | Projector | Bluetooth, speaker-style buttons |
 | 5 | Projection Set of 3 | Projector | Bluetooth, fuse in the plug |
 | 6 | SnowFlurry | Décor | |

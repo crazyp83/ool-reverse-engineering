@@ -45,7 +45,7 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Effect style | `select` | Steady, Glimmer, Sparkle, Starry Night, Lightshow. Preset shows (themes 0, 1, 2, 4) are always sent with Lightshow; other styles are refused for those themes |
 | Speaker | `media_player` | Play, pause, resume, volume. Play may turn the lights on. Play while paused sends the app's resume frame. The hub has no stop frame, so `media_stop` pauses |
 | Music mode | `select` | Loop or Random |
-| Playlist slot 1–12 | `select` | Song name or Empty. Songs 7–12 are Operation 2 tracks |
+| Playlist slot 1–12 | `select` | Song name or Empty. Songs 7–12 appear only when an Operation 2 speaker is paired, or the **Show all 12 songs** option is on. A leftover Operation 2 id on a first-generation setup shows as Unavailable (Op.2 song) |
 | Music status | `sensor` | idle / playing / paused / resumed (`resumed` = playing again after a pause) |
 | Firmware | `sensor` (diagnostic) | For example 5.8.3 / radio 4 |
 | Wi-Fi signal | `sensor` (diagnostic) | RSSI; `unknown` or unavailable on Ethernet (`ff`) |
@@ -68,8 +68,8 @@ Safe (no danger-zone unlock):
 | Service | Fields | Notes |
 |---------|--------|-------|
 | `set_timer` | `enable`, `on_time`, `off_time` (each optional) | Unspecified fields keep their current values. Leave disabled if automations drive the lights |
-| `set_playlist` | `songs` (required) | App numbers 1–12, or 0 for empty; padded to 12 slots. Default order example: `[2, 1, 3, 4, 6, 5]` |
-| `play_song` | `song` (required) | App number 1–12 or the song name. May turn the lights on |
+| `set_playlist` | `songs` (required) | App numbers 1–12, or 0 for empty; padded to 12 slots. Default order example: `[2, 1, 3, 4, 6, 5]`. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on |
+| `play_song` | `song` (required) | App number 1–12 or the song name. May turn the lights on. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on |
 | `refresh_devices` | none | Read-only list; returns the parsed devices when the service supports a response |
 
 Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is sent):
@@ -201,6 +201,7 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 - The official app and this integration share one TCP slot. Brief conflicts are normal; wait and retry.
 - Playing music can turn the lights on. Pause, resume, and `media_stop` (which is a pause) do not turn them off. Turn the light off to silence the speaker completely.
 - The hub has no stop frame. `media_player.media_stop` sends pause; `media_play` while paused sends resume.
+- Songs 7–12 are hidden unless the paired-device list includes product id 32, 45, 46, 47, or 53 (the same check the official app uses). Turn on **Show all 12 songs** in the integration options to always list them. A first-generation Lightshow Box is silent on those tracks. If a playlist slot already holds one of those ids, it shows as **Unavailable (Op.2 song)**.
 - The hub clock is set from **Home Assistant's configured time zone** on every connection, so the hub timer follows daylight saving time. Set your time zone in Home Assistant (Settings > System > General).
 - Sessions are spaced at least **1 second** apart (5 seconds after a failure). A burst of rapid reconnects can lock port 8087 until the hub is power-cycled.
 - Your own music on the speaker is Bluetooth from a phone, not controllable via the hub.

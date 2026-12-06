@@ -158,12 +158,12 @@ All of these are `aa 00 00 01` plus a sub-type. They get no immediate reply; rea
 | Mode | `00  m` (padded) | 0 = loop, 1 = random |
 | Play | `01  song` (padded) | Play song `song` (0–11) |
 | Pause | `02` (padded) | Pause |
-| Resume | `03` (padded) | Resume after a pause (the official app sends this when the play button is pressed while paused). The hub then reports `play_status` 3 |
+| Resume | `03` (padded) | Resume after a pause (the official app sends this when the play button is pressed while paused). The hub then reports `play_status` 3. Confirmed by ear on a first-generation Lightshow Box, 2026-12-06: after pause, this frame continues the same track |
 | Volume | `04  vol  vol` (padded) | Volume, byte duplicated |
 
 There is **no stop** frame. The app's stop is pause. (Earlier versions of these notes called `03` *stop*; the app's source and the community project [orchestra-of-lights-ha](https://github.com/HomeLab-jay/orchestra-of-lights-ha) both treat it as resume.) Sending play for the same song again returns `play_status=1` and may restart the track. `a6 09 00` (power off) silences the speaker and resets `play_status` to 0.
 
-The song index in `play` is the raw **song id** (0–11), not a playlist slot. The hub does not check it against the playlist: all twelve ids were accepted and echoed in `play_index` on a hub whose playlist held only six songs. Which song a given id plays is decided by the speaker, so the hub cannot tell you.
+The song index in `play` is the raw **song id** (0–11), not a playlist slot. The hub does not check it against the playlist: all twelve ids were accepted and echoed in `play_index` on a hub whose playlist held only six songs. Which song a given id plays is decided by the speaker.
 
 Playing a song can turn the lights on. Pause and resume do not turn them off. Music commands do not change theme, effect, color, or brightness by themselves.
 
@@ -180,20 +180,20 @@ Built-in song names, from the app's song picker (not the leftover labels in an o
 
 | Wire id | App number | Name |
 |---------|------------|------|
-| 0 | 1 | Jingle Bells (Instrumental) |
-| 1 | 2 | Classic Christmas Medley |
-| 2 | 3 | Bell Carol |
-| 3 | 4 | Dance of the Sugar Plum Fairy |
-| 4 | 5 | Deck the Halls |
-| 5 | 6 | Religious Medley |
-| 6 | 7 | Jingle Bells (Vocal) |
-| 7 | 8 | Feliz Navidad |
-| 8 | 9 | Jolly Old St. Nicholas |
-| 9 | 10 | Magic Sleigh Ride |
-| 10 | 11 | Santa's Gonna Swing Tonight |
-| 11 | 12 | Have Yourself a Merry Little Christmas |
+| 0 | 1 | Jingle Bells (Instrumental) | Confirmed by ear, 2026-12-06 |
+| 1 | 2 | Classic Christmas Medley | Confirmed; opens with Joy to the World |
+| 2 | 3 | Bell Carol | Confirmed; this is Carol of the Bells |
+| 3 | 4 | Dance of the Sugar Plum Fairy | Confirmed by ear |
+| 4 | 5 | Deck the Halls | Confirmed by ear |
+| 5 | 6 | Religious Medley | Confirmed; opens with Away in a Manger |
+| 6 | 7 | Jingle Bells (Vocal) | Official Op. 2 name; silent on a first-generation Lightshow Box |
+| 7 | 8 | Feliz Navidad | Official Op. 2 name; silent on a first-generation Lightshow Box |
+| 8 | 9 | Jolly Old St. Nicholas | Official Op. 2 name; silent on a first-generation Lightshow Box |
+| 9 | 10 | Magic Sleigh Ride | Official Op. 2 name; silent on a first-generation Lightshow Box |
+| 10 | 11 | Santa's Gonna Swing Tonight | Official Op. 2 name; silent on a first-generation Lightshow Box |
+| 11 | 12 | Have Yourself a Merry Little Christmas | Official Op. 2 name; id 11 was not captured in the recording, treated as silent like 6–10 |
 
-Songs 7–12 (wire 6–11) are the Operation 2 tracks and may need a newer speaker. The hub accepts play indexes 0–11 regardless.
+On a first-generation Lightshow Box (product id 3), ids 0–5 play as in the table and ids 6–10 were completely silent even though the hub accepted and echoed each command (2026-12-06, confirmed by a recording). The official app therefore hides songs 7–12 unless the device list contains product id 32, 45, 46, 47, or 53. The Home Assistant integration does the same, with an optional override.
 
 ## Query and power (`a6`)
 
@@ -211,7 +211,7 @@ Songs 7–12 (wire 6–11) are the Operation 2 tracks and may need a newer speak
 03 00 | a5 00 01
 ```
 
-This is the official app's "refresh the list I already know" request. It does not bind or unbind. See [pairing.md](pairing.md) for the reply layout (count bytes, big-endian group id, 8-byte records: 6-byte key + slot + pad). Slot `ff` = unbound. The 2-byte group id is unique to each hub; documentation and tests use `12 34` only as an **example** of the format.
+This is the official app's "refresh the list I already know" request. It does not bind or unbind. See [pairing.md](pairing.md) for the reply layout (count bytes, big-endian group id, 8-byte records: 6-byte key + slot + pad). Slot `ff` = unbound. The 2-byte group id is unique to each hub; documentation and tests use the clearly fake value `12 34` only as an **example** of the format.
 
 Reply header (body, without the 2-byte length): `a5 00 | count_a | count_b | gid_hi gid_lo | ff ff | records`. `count_a` is the number of devices in the list (10 on the test hub); `count_b` was 0. The **group id is the low 16 bits of the hub's Wi-Fi station MAC address** (the Ethernet MAC is the Wi-Fi MAC plus 3 on this ESP32) and is also the first two bytes of the hub's radio id. The two `ff` bytes are constant. Records are 8 bytes: 6-byte device key, hub-assigned slot number (`ff` = not bound), `00`. The first two bytes of a device key, little-endian, are the product id (see [Device types](hardware.md#device-types)).
 
@@ -235,7 +235,7 @@ The first frame of every session sets the hub's clock: `aa 00 00 e1 HH MM SS sig
 
 The hub does not know whether the speaker is an Op. 2 model. The decisions are in the app:
 
-- **Unlock:** the app enables ids above 5 only if the device list contains product id 32, 45, 46, 47, or 53. The hub accepts a play for ids 6–11 regardless (tested). What a first-generation speaker (product id 2 or 3) does with them is unknown.
+- **Unlock:** the app enables ids above 5 only if the device list contains product id 32, 45, 46, 47, or 53. The hub accepts a play for ids 6–11 regardless (tested). A first-generation Lightshow Box (product id 3) is **silent** on those ids: the hub reports `play_status` 1 and the matching `play_index`, but no audio plays.
 - **Playlist frame:** the app sends the 12-slot `aa 06` when the `a6 02` radio byte is 3 or more and the version string is greater than `5.7.2` (a plain string comparison), otherwise the 6-slot `aa 05`. Firmware 5.8.3 accepted both. The status frame always has room for slots 7–12.
 
 ## Keepalive
