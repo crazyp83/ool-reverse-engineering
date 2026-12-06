@@ -21,7 +21,7 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Read the paired-device list and Bluetooth audio flag
 - Discover the hub on the LAN (UDP) and talk to it with no cloud connection
 
-Internet access is not required for day-to-day control. Blocking the hub from the WAN at your router is a reasonable hardening step; local control keeps working.
+Internet access is not required for day-to-day control. Optionally blocking the hub's internet access — with whatever firewall, parental-control, or DNS tool you already use — is a reasonable hardening step; local control keeps working.
 
 ## Hardware in brief
 
@@ -29,9 +29,13 @@ The 2024 "V2" hub (FCC ID [GPO883047B](https://fccid.io/GPO883047B)) is an **ESP
 
 ## Home Assistant integration
 
-Copy `custom_components/ool` into your Home Assistant `config/custom_components/` directory, restart, then add **Gemmy Orchestra of Lights** and enter the hub IP and the hub password (the same 6–10 character password you set in the official app).
+This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
 
-Or add this repository in HACS as a custom integration (until it is accepted as a default).
+1. Read [docs/ool-user-guide.md](docs/ool-user-guide.md) for first-time hub setup in the official app, the hub password, and how to find the hub's address.
+2. Install the integration with [HACS](docs/home-assistant.md#install) (custom repository, until it is a default) or by copying `custom_components/ool` into your Home Assistant `custom_components` directory — that is `/config/custom_components/ool` on OS and Supervised, or the equivalent config folder on Container and Core. Restart, then add **Gemmy Orchestra of Lights**.
+3. Enter a host the Home Assistant machine can reach (IP or hostname) and the hub password you set in the official app.
+
+The Home Assistant host must be able to open **TCP port 8087** to the hub. That is typically the same LAN or VLAN; if they are on different segments, allow that port between them. A DHCP reservation in your router (any brand) keeps the address stable, but it is not required if you use a hostname that already stays current.
 
 You will get a light, a speaker (play/pause/stop/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, and optional HomeKit exposure. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
 
@@ -56,7 +60,8 @@ The declared HACS minimum is Home Assistant **2026.3.0**, which is the version t
 | [docs/app.md](docs/app.md) | Official app protocol surface (no vendor source is included) |
 | [docs/pairing.md](docs/pairing.md) | Device list, scan, bind, unbind, reset |
 | [docs/network-and-cloud.md](docs/network-and-cloud.md) | Cloud endpoints, OTA, MQTT, isolating the hub |
-| [docs/home-assistant.md](docs/home-assistant.md) | Install, entities, services, automations, HomeKit, troubleshooting |
+| [docs/ool-user-guide.md](docs/ool-user-guide.md) | Official-app setup, password, finding the hub, themes, songs, and official links |
+| [docs/home-assistant.md](docs/home-assistant.md) | Install (all HA install types), entities, services, automations, HomeKit, troubleshooting |
 | [docs/radio-plan.md](docs/radio-plan.md) | Parked RF work, gear list, sniffer sketch |
 | [docs/findings-log.md](docs/findings-log.md) | Dated log of discoveries and incidents |
 | [docs/roadmap.md](docs/roadmap.md) | Open items and the path toward HACS / HA Core |

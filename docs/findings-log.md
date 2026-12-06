@@ -1,0 +1,43 @@
+# Findings log
+
+Dated notes from 5–6 December 2026 (America/New_York). Written in neutral wording. No site-specific names, addresses, or credentials.
+
+## 2026-12-05 — Hardware and network
+
+- Public FCC exhibits for the 2024 hub (GPO883047B), projector, and speaker were reviewed. The hub is an ESP-WROOM-32D with Ethernet and a proprietary 2.4 GHz show radio on 2420 / 2443 / 2465 MHz. See [hardware.md](hardware.md).
+- A read-only network probe of a live hub found a single open TCP port: **8087**. No TLS control service. Idle connections closed after about 2.1 seconds. One unsolicited 43-byte status frame was seen on a couple of connections.
+
+## 2026-12-05 — Local protocol capture
+
+- An official-app session on the LAN was captured. Framing is `u16le` length plus body; opcodes `aa`, `a0`, `a6`, `af`. The handshake is clock sync, auth probe, ASCII password, version, then status.
+- The password travels in the clear. It is the user-set hub password, not a hidden factory constant.
+- Power, theme/effect, and color/brightness were mapped to app actions. Color RGB is pre-scaled by brightness. Discovery was not on the wire in that capture (the app used a saved IP). UDP `b0`/`b1` discovery is documented from the Android app.
+- No Gemmy cloud traffic was visible from the phone during that short session. Hub OTA/MQTT use is documented from the app and firmware instead.
+
+## 2026-12-05 — App and firmware static analysis
+
+- Android app 4.3.7 was analyzed (the APK and decompiled tree are not in this repo). Command tables, status offsets, pairing, OTA URL, and AWS IoT topics were recorded. Android "Reset All Lights" is `a6 0c`, not `a6 08`.
+- The bundled 5.8.3-lineage firmware image was disassembled. Bit-bang SPI pins, 10-byte radio payloads, and TCP-to-RF mappings were recovered. See [firmware.md](firmware.md) and [app.md](app.md).
+
+## 2026-12-05 — Live command decode, and the reset incident
+
+- With approval to decode commands, a live session swept many `a6` sub-opcodes and exercised theme, color, and timer frames. Version `a6 02` is firmware 5.8.3 / radio 4. `a6 0a` is Wi-Fi RSSI (`ff` on Ethernet). Clock trailing bytes are the timezone.
+- The sweep included **`a6 0c`**. At the time, the status frame only showed music `play_status` changing from 1 to 0. The paired-device list was not read immediately. It was later found that **9 of 10 devices had been unpaired**. They had to be paired again from the official app. `a6 0c` is the super-reset / Reset All Lights command and can drop RF pairings even when most status fields look unchanged.
+- A bare `a6 08` (also sent by the iOS app on connect) produced no reply and no status change. A bare `a6 bb` without a URL did not start an OTA and left the version unchanged. Those frames are now blocked in the client.
+- Theme ids 0–43 and effect ids 0–4 were named from the app. Out-of-range ids were echoed in status but are treated as undefined.
+
+## 2026-12-05 — Music, playlists, pairing list
+
+- Music play, pause, stop, volume, loop/random, and 6- and 12-slot playlists were tested live and restored afterwards. Wire song indexes are 0–11. Playing a song can turn the lights on. There is no resume opcode. Unsolicited music progress frames were not observed in short listens.
+- The read-only device list (`a5 00 01`) was decoded: count bytes, big-endian group id, 8-byte records with a 6-byte key and a slot (`ff` = unbound). Active scan and bind/unbind layouts were taken from the app and later matched byte-for-byte in offline tests.
+
+## 2026-12-06 — Home Assistant integration
+
+- A custom integration (0.1 → 0.3.0) was built: light, themes, effects, color, brightness, music, playlist, timer, paired-device sensor, Bluetooth switch, and a locked danger zone. Example automations and a HomeKit Bridge setup (including a Docker-on-macOS mDNS workaround) were documented.
+- Known product bugs were fixed: a `time` module name clash, preset themes forcing effect 4, lossy RGB read-back, and a **minimum gap between TCP sessions**.
+- **Burst lock-up:** a stress test of about 100 rapid reconnects left the hub answering ICMP but refusing TCP 8087. Closing the official app was not enough; a **power cycle** restored the port. Session spacing is now at least 1 second (5 seconds after a failure).
+- `scan_and_bind_all` was added to follow the official app's scan-then-bind-all path. It is tested against a fake hub only.
+
+## Still parked
+
+Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md).
