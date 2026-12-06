@@ -259,3 +259,19 @@ def should_fire_compat_event(old_status: int | None, old_index: int | None,
     if old_status not in (1, 2, 3):
         return True
     return old_index != new_index
+
+# ---- 0.4.0: flashes, shows, sets and the hub watchdog
+CONF_HUB_POWER_SWITCH = "hub_power_switch"
+CONF_WATCHDOG_ENABLED = "watchdog_enabled"
+CONF_WATCHDOG_POLLS = "watchdog_polls"
+CONF_WATCHDOG_COOLDOWN = "watchdog_cooldown_minutes"
+CONF_SETS = "sets"
+DEFAULT_WATCHDOG_POLLS = 3
+DEFAULT_WATCHDOG_COOLDOWN_MINUTES = 30
+WATCHDOG_OFF_SECONDS = 10
+SHOWS_DIR = "ool_shows"            # in the Home Assistant config directory
+SHOW_NONE = "None"
+SERVICE_FLASH = "flash"
+SERVICE_RUN_SHOW = "run_show"
+SERVICE_STOP_SHOW = "stop_show"
+SERVICE_LIST_SHOWS = "list_shows"

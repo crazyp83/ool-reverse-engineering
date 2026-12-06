@@ -32,7 +32,12 @@ class OOLError(Exception):
 
 
 class OOLConnectionError(OOLError):
-    """Hub unreachable, busy (another client holds the socket) or dropped us."""
+    """Hub unreachable, busy (another client holds the socket) or dropped us. `stage` is "connect" when the TCP connect itself was refused or timed out
+    (the hub's port is not answering), otherwise "session"."""
+
+    def __init__(self, msg: str = "", stage: str = "session") -> None:
+        super().__init__(msg)
+        self.stage = stage
 
 
 class OOLAuthError(OOLError):
@@ -309,6 +314,12 @@ def body_color(rgb, brightness: int) -> bytes:
     return bytes([OP_SET, 0, 0, 0x03, r, g, b, 0, 0, 0, brightness])
 
 
+def body_color_raw(rgb_scaled, brightness: int) -> bytes:
+    """Colour frame with RGB already scaled, byte for byte as the hub reports it in status (used to restore)."""
+    r, g, b = (max(0, min(255, int(c))) for c in rgb_scaled)
+    return bytes([OP_SET, 0, 0, 0x03, r, g, b, 0, 0, 0, max(0, min(100, int(brightness)))])
+
+
 def body_music_play(song: int) -> bytes:
     return bytes([OP_SET, 0, 0, 0x01, 0x01, song & 0xFF, 0, 0, 0, 0, 0])
 
@@ -557,7 +568,7 @@ class _Session:
         except (OSError, asyncio.TimeoutError) as err:
             self._failed = True
             self._not_before[self.host] = loop.time() + FAILURE_GAP
-            raise OOLConnectionError(f"cannot connect to {self.host}:{self.port}: {err}") from err
+            raise OOLConnectionError(f"cannot connect to {self.host}:{self.port}: {err}", stage="connect") from err
 
     async def send(self, body: bytes, permit: DangerPermit | None = None) -> None:
         guard(body, permit)
@@ -745,6 +756,14 @@ class OOLClient:
                 finally:
                     await s.close()
         raise last or OOLConnectionError("failed")
+
+    async def async_hold(self, op):
+        """Hold ONE authenticated session for op(session, client) (shows and flashes). Never retried:
+        a held sequence that fails is not replayed blindly."""
+        return await self._session_op(lambda s: op(s, self), attempts=1)
+
+    async def async_session_status(self, s: "_Session") -> "OOLState":
+        return await self._status(s)
 
     @staticmethod
     async def _settle(s: _Session, seconds: float) -> None:
