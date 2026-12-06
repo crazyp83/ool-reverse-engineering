@@ -2,6 +2,12 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.3.5 — 2026-12-06
+
+- **Speaker and projector compatibility.** Each paired item is classified as Operation 2 audio (product ids 32, 45, 46, 47, 53), original-6 audio (first-generation Speaker, Lightshow Box, and Projection Sets: ids 2, 3, 4, 5), or a light. Songs 7–12 are offered only when a 2024–2025 or Operation 2 hub is in use **and** an Operation 2 speaker or projector is paired. A 2023 or Tower hub stays on songs 1–6 even if an Operation 2 speaker is listed, and even if **Show all 12 songs** is on.
+- The speaker entity keeps HomeKit source names short. When songs 7–12 are listed, attributes `op2_speakers_only_songs` and `op2_speakers_only_note` explain that they play only on Operation 2 speakers. `op2_audio_devices` and `original6_audio_devices` list slot numbers and type names. When a song 7–12 is playing (or paused) and original-6 speakers or projectors are still paired, `silent_devices` lists them, and an `ool_event` of type `song_not_supported_on_some_speakers` is fired once per play.
+- New offline tests cover no audio devices, a Lightshow Box only, a Projection Set only, an Operation 2 Virtuoso only, mixed Operation 2 plus original speakers or projectors, and an Operation 2 speaker on an old hub.
+
 ## 0.3.4 — 2026-12-06
 
 - **Playlist frame matches the official app.** The 12-slot `aa 06` write is used only when the hub's radio version (the 4th data byte of `a6 02`) is 3 or higher **and** the firmware version string sorts after "5.7.2". Otherwise the 6-slot `aa 05` frame is used. Firmware 5.7.2 itself stays on 6 slots. Playlist slots 7–12 are marked unavailable on those hubs, and `set_playlist` will not write a 7th occupied slot.

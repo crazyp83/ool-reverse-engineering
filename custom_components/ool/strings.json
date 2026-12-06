@@ -172,12 +172,12 @@
     "step": {
       "init": {
         "title": "Orchestra of Lights options",
-        "description": "Songs 7\u201312 only play on an Operation 2 speaker. They stay hidden unless one is paired, or you turn this on.",
+        "description": "Songs 7\u201312 need an Operation 2 speaker or projector and a 2024\u20132025 or Operation 2 hub. They stay hidden unless those are present, or you turn this on.",
         "data": {
           "show_all_songs": "Show all 12 songs"
         },
         "data_description": {
-          "show_all_songs": "By default this matches the official app: songs 7\u201312 appear only when the paired-device list includes an Operation 2 speaker. Turn this on to always show them. A first-generation Lightshow Box is silent on those tracks."
+          "show_all_songs": "By default this matches the official app: songs 7\u201312 appear only when a 2024\u20132025 or Operation 2 hub is in use and the paired-device list includes an Operation 2 speaker or projector. Turn this on to list them even without an Operation 2 speaker. A first-generation Lightshow Box or projection set is silent on those tracks. This option cannot enable songs 7\u201312 on a 2023 or Tower hub."
         }
       }
     }
