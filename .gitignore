@@ -1,0 +1,36 @@
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and captures
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pcap
+*.pcapng
+*.bin
+*.elf
+*.tgz
+ha_test_creds.txt
+homekit_pairing.txt
+.key_tmp
+*credentials*
+*creds*
+captures/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+Thumbs.db
