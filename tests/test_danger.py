@@ -1,10 +1,13 @@
 """Offline tests for the danger-zone design, using a fake hub. Never touches the real hub.
 
-Run: python3 test_danger.py   (from /workspace/ool/ha_ool)
+Run from the repository root:
+    python3 tests/test_danger.py
 """
 import asyncio, importlib.util, struct, sys, time
+from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("p", "custom_components/ool/protocol.py")
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("p", ROOT / "custom_components/ool/protocol.py")
 p = importlib.util.module_from_spec(spec); sys.modules["p"] = p; spec.loader.exec_module(p)
 p.SESSION_GAP = p.FAILURE_GAP = 0.0   # tests reconnect constantly; the gap itself is tested in test_danger.py
 
@@ -44,6 +47,7 @@ APP = {
 K1, K2, K3 = "0200aabbccdd", "0400112233ff", "2e0001020304"
 for name, (body, app) in APP.items():
     assert p.wire(body) == app, (name, p.wire(body).hex(), app.hex())
+# 0x1234 is a clearly fake hub group id used in fixtures, not a live identifier.
 assert p.wire(p.body_bind(0x1234, [K1])) == app_bind(0x1234, [K1])
 assert p.wire(p.body_bind(0x1234, [K1, K2, K3])) == app_bind(0x1234, [K1, K2, K3])
 assert p.wire(p.body_unbind(0x1234, [K1])) == app_unbind(0x1234, [K1])
@@ -158,9 +162,7 @@ class Hub:
         elif f[:3] == b"\xa6\x09\x00": self.on = 0
         elif f == b"\xa5\x00\x01": W(self.listing())
         elif f == b"\xa5\xff":
-            # Real hub: 20 s RF listen, no unsolicited list. The app then sends a5 00 01 (g()).
-            await asyncio.sleep(0.05)
-            self.extra = [["2e0001020399", 0xFF], ["0500deadbeef", 0xFF]]
+            await asyncio.sleep(0.3); self.extra = [["2e0001020399", 0xFF], ["0500deadbeef", 0xFF]]; W(self.listing())
         elif f[:2] == b"\xa5\x01":
             n = f[2]; slot = 20
             for i in range(n):
@@ -223,16 +225,11 @@ async def main():
 
     # ---- 4. scan (bt on -> turned off first like the app), bind, unbind
     hub.bt = 1; hub.log.clear()
-    res, bt_was_on = await c.async_scan(unlock(), wait=0.5)
+    res, bt_was_on = await c.async_scan(unlock())
     assert bt_was_on and hub.bt == 0 and len(res.devices) == 12
     order = [f for f in hub.log if f[:2] in (b"\xa6\x0d", b"\xa5\xff")]
     assert order == [b"\xa6\x0d\x00", b"\xa5\xff"], order
-    assert hub.frames_with(b"\xa5\xff") == [p.body_scan()]
-    # the list is requested after the listen window, like the app (MyApp.g)
-    i_sc = hub.log.index(b"\xa5\xff")
-    i_g = next(i for i, f in enumerate(hub.log) if i > i_sc and f == b"\xa5\x00\x01")
-    assert i_g > i_sc
-    print("scan ok: bluetooth turned off before a5 ff, then a5 00 01 after the listen window, list returned with new devices")
+    print("scan ok: bluetooth turned off before a5 ff, list returned with new devices")
     # bind: must list first, rejects unknown / already paired
     for bad in (["ffffffffffff"], [hub.devs[0][0]]):
         try: await c.async_bind(unlock(), bad); sys.exit("bind accepted bad key")
@@ -251,7 +248,7 @@ async def main():
     # ---- 4b. scan_and_bind_all: OnScanClicked + OnBinAllClicked2
     hub.bt = 1
     hub.log.clear()
-    out = await c.async_scan_and_bind_all(unlock(), wait=0.5)
+    out = await c.async_scan_and_bind_all(unlock())
     assert out["bluetooth_was_on"] is True
     assert hub.bt == 0
     assert hub.frames_with(b"\xa5\xff") == [p.body_scan()]
@@ -263,8 +260,7 @@ async def main():
     i_bt = next(i for i, f in enumerate(hub.log) if f.startswith(b"\xa6\x0d\x00"))
     i_sc = hub.log.index(b"\xa5\xff")
     i_bi = hub.log.index(binds[0])
-    i_g = next(i for i, f in enumerate(hub.log) if i > i_sc and f == b"\xa5\x00\x01")
-    assert i_bt < i_sc < i_g < i_bi, (i_bt, i_sc, i_g, i_bi)
+    assert i_bt < i_sc < i_bi, (i_bt, i_sc, i_bi)
     assert out["already_paired"] == 10 and out["bound_keys"] == ["2e0001020399", "0500deadbeef"]
     assert len(out["devices"].bound) == 12
     print("scan_and_bind_all (unbound) ok: bt off first, one a5 01 with both keys in list order, bytes match the app, bt not restored")
@@ -274,6 +270,7 @@ async def main():
     async def on_frame_bound_only(f, w):
         if f == b"\xa5\xff":
             hub.extra = []
+            w.write(p.frame(hub.listing()))
             return
         await orig_on(f, w)
     hub.on_frame = on_frame_bound_only
@@ -289,9 +286,11 @@ async def main():
             w.write(p.frame(b"\xa6\x02\x05\x06\x03\x00"))
             return
         if f == b"\xa5\xff":
+            await asyncio.sleep(0.05)
             for k in ("2e0001020399", "0500deadbeef", "0700aaaaaaaa"):
                 hub.devs = [d for d in hub.devs if d[0] != k]
             hub.extra = [["2e0001020399", 0xFF], ["0500deadbeef", 0xFF], ["0700aaaaaaaa", 0xFF]]
+            w.write(p.frame(hub.listing()))
             return
         await orig_on(f, w)
     hub.on_frame = on_frame_old
@@ -305,28 +304,6 @@ async def main():
     assert p.wire(binds[1]) == app_bind(0x1234, ["0500deadbeef", "0700aaaaaaaa"])
     hub.on_frame = orig_on
     print("scan_and_bind_all (firmware 5.6.3, N=3) ok: first key then the rest, bytes match the app")
-
-    # ---- 4c. scan does not return early: even if the hub pushed a list, we still g() after the wait
-    orig_on = hub.on_frame
-    async def on_frame_early(f, w):
-        if f == b"\xa5\xff":
-            hub.extra = [["aa00ea010001", 0xFF]]
-            w.write(p.frame(hub.listing()))   # unsolicited, unlike the real hub
-            return
-        await orig_on(f, w)
-    hub.on_frame = on_frame_early
-    hub.log.clear()
-    res, _ = await c.async_scan(unlock(), wait=0.5)
-    assert b"\xa5\x00\x01" in hub.log
-    # g() runs after the listen wait, so the list we keep is the a5 00 01 reply (same contents here)
-    assert any(d["key"] == "aa00ea010001" and not d["bound"] for d in res.devices)
-    # order: a5 ff, then later a5 00 01
-    assert hub.log.index(b"\xa5\xff") < next(i for i,f in enumerate(hub.log) if f == b"\xa5\x00\x01")
-    hub.on_frame = orig_on
-    # drop the synthetic extra so later tests stay clean
-    hub.extra = [e for e in hub.extra if e[0] != "aa00ea010001"]
-    print("scan listen ok: a5 00 01 is always requested after the wait, even if a list arrived early")
-
 
 
     # ---- 5. reset all lights

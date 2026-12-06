@@ -2,6 +2,14 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.3.3 — 2026-12-06
+
+- **Song gating matches the official app.** Songs 7–12 (ids 6–11) are offered only when the paired-device list includes an Operation 2-capable device (product ids 32, 45, 46, 47, or 53). Otherwise the speaker source list, playlist slot selects, `play_song`, and `set_playlist` are limited to songs 1–6, and higher numbers are rejected with a clear error. The check is redone whenever the device list refreshes.
+- New integration option **Show all 12 songs** (default off) overrides the gate. A first-generation Lightshow Box is silent on those tracks even when the hub accepts the command.
+- If a gen-1 hub's current playlist already holds an Operation 2 song id, the slot shows **Unavailable (Op.2 song)** instead of failing.
+- Confirmed by ear on a first-generation Lightshow Box (product id 3), 2026-12-06: ids 0–5 play Jingle Bells (instrumental), Classic Christmas Medley (opens with Joy to the World), Bell Carol (Carol of the Bells), Dance of the Sugar Plum Fairy, Deck the Halls, and Religious Medley (opens with Away in a Manger). Ids 6–10 were silent (id 11 was not captured; treated as silent). Pause then `aa 00 00 01 03` resumes, confirmed by ear.
+- New offline tests for the gate, the override, each unlock product id, and the Unavailable label.
+
 ## 0.3.2 — 2026-12-06
 
 - **Clock fix:** the hub clock sent at every connection (`aa 00 00 e1 HH MM SS sign hours`) now uses Home Assistant's configured time zone, read again for each session, instead of the process time zone. The offset therefore follows daylight saving time automatically (for example −5 in winter and −4 in summer for America/New_York), including when the HA container runs in UTC. Half-hour zones are rounded to whole hours, as the app does. The hub's daily timer fires on exact local hh:mm, so a wrong offset moved the timer.
