@@ -248,6 +248,74 @@
     "list_shows": {
       "name": "List shows",
       "description": "List the available shows, which one is running, and any show files that failed to load."
+    },
+    "apply_theme": {
+      "name": "Apply theme",
+      "description": "Put the Orchestra of Lights, and the Hue and WLED lights from the options, on a matching holiday or Game Day theme.",
+      "fields": {
+        "theme": {
+          "name": "Theme",
+          "description": "christmas, new_year, valentines, st_patricks, easter, july_4th, halloween, thanksgiving, game_day, or today (the Holiday theme sensor)."
+        },
+        "include_ool": {
+          "name": "Orchestra of Lights",
+          "description": "Change the Orchestra of Lights too."
+        },
+        "include_other_lights": {
+          "name": "Other lights",
+          "description": "Change the Hue and WLED lights from the options too."
+        },
+        "brightness": {
+          "name": "Brightness",
+          "description": "Brightness of the Hue and WLED lights, 1-100."
+        }
+      }
+    },
+    "run_countdown": {
+      "name": "Run countdown",
+      "description": "Count down to a date and time: a starting look, one colour a second for the last 10 seconds, then a final look (and optionally a song) at the target, held for a while, then the earlier state comes back. Start it at most 1 hour 50 minutes before the target.",
+      "fields": {
+        "target": {
+          "name": "Target",
+          "description": "Date and time to count down to (Home Assistant's time zone)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name shown in the Show select."
+        },
+        "theme": {
+          "name": "Starting theme",
+          "description": "Theme name or number, or a holiday theme key (christmas, new_year, ...)."
+        },
+        "effect": {
+          "name": "Starting effect",
+          "description": "Effect style for the starting theme."
+        },
+        "color": {
+          "name": "Starting colour",
+          "description": "Use a steady colour instead of a theme."
+        },
+        "final_theme": {
+          "name": "Final theme",
+          "description": "Theme at the target. Default Colour Frenzy."
+        },
+        "final_effect": {
+          "name": "Final effect",
+          "description": "Effect style at the target."
+        },
+        "final_color": {
+          "name": "Final colour",
+          "description": "Use a steady colour at the target instead of a theme."
+        },
+        "song": {
+          "name": "Song",
+          "description": "Song to play at the target, 1-12 as in the app. Refused in quiet hours or if the setup cannot play it."
+        },
+        "hold_seconds": {
+          "name": "Hold",
+          "description": "Seconds to keep the final look before restoring, 5-1800."
+        }
+      }
     }
   },
   "options": {
@@ -271,11 +339,67 @@
           "watchdog_cooldown_minutes": "Minimum time between two power cycles.",
           "sets": "Optional. One light set per line as 'Set name: switch.plug_entity'. Each line adds a switch named 'Set' plus the set name (for example 'Set Front yard') that turns that set's plug on or off. The hub cannot address sets one by one, so this is the way to control them separately."
         }
+      },
+      "lights": {
+        "title": "Other lights, holidays and quiet hours",
+        "description": "All optional. Leave the light lists empty if you have no Hue or WLED lights; nothing else changes.",
+        "data": {
+          "hue_lights": "Hue lights",
+          "wled_lights": "WLED lights",
+          "team_colors": "Game Day team colours",
+          "auto_holiday": "Auto holiday theme",
+          "quiet_hours_start": "Quiet hours start",
+          "quiet_hours_end": "Quiet hours end",
+          "homekit_sync_bridge": "Keep HomeKit bridge in sync"
+        },
+        "data_description": {
+          "hue_lights": "Lights that Apply theme colours and that pulse with the music (at most about one update a second each, the Hue bridge limit). A Hue room or zone light counts as one.",
+          "wled_lights": "WLED lights for Apply theme (colours plus a matching WLED effect when the light has it) and for the music pulse.",
+          "team_colors": "Colours for the Game Day theme, separated by commas: names (blue, orange) or #RRGGBB. Empty uses blue and orange.",
+          "auto_holiday": "Off by default. When on, show steps that say holiday_theme, and Apply theme with no theme, use today's holiday from the built-in calendar (Holiday theme sensor).",
+          "quiet_hours_start": "Optional. From this time, starting music (play or resume) is refused, including songs inside shows. Pause still works.",
+          "quiet_hours_end": "When quiet hours end. Set both or neither; the window can cross midnight.",
+          "homekit_sync_bridge": "Optional. The name of a HomeKit Bridge set up in the UI (for example Orchestra of Lights). Its include list is kept equal to every entity of this integration plus scripts and scenes named OOL or with ids starting ool_, except the danger-zone switch. The bridge reloads by itself and stays paired. Empty turns it off. For a bridge set up in YAML use include_entity_globs instead."
+        }
+      },
+      "bridge": {
+        "title": "xLights / FPP bridge",
+        "description": "Optional and off by default. Home Assistant listens for DDP or E1.31 (sACN) and maps three channels to the whole display's colour. The hub is whole-group only and slow: at most 4 changes a second, only the latest value is sent.",
+        "data": {
+          "bridge_enabled": "Enable the bridge",
+          "bridge_protocol": "Protocol",
+          "bridge_port": "UDP port",
+          "bridge_universe": "E1.31 universe",
+          "bridge_start_channel": "Start channel (red; green and blue follow)",
+          "bridge_power_channel": "On/off channel",
+          "bridge_theme_channel": "Theme channel",
+          "bridge_restore": "Restore the earlier look when the sender stops"
+        },
+        "data_description": {
+          "bridge_port": "DDP is normally 4048, E1.31 5568. The Home Assistant host must receive UDP on this port (Docker: publish the port or use host networking).",
+          "bridge_universe": "Only used for E1.31.",
+          "bridge_power_channel": "0 = not used. 128-255 = on, 0-127 = off.",
+          "bridge_theme_channel": "0 = not used. A value of 1-44 selects that theme (app order); 0 uses the RGB channels.",
+          "bridge_restore": "After the sender has been quiet for 5 seconds the hub is released and, if this is on, the earlier look is put back."
+        }
       }
     },
     "error": {
       "bad_sets": "Each line must look like 'Front yard: switch.front_yard_plug'.",
-      "watchdog_needs_switch": "Pick a hub power switch before turning on the watchdog."
+      "watchdog_needs_switch": "Pick a hub power switch before turning on the watchdog.",
+      "bad_team_colors": "Use 1-4 colours separated by commas, for example 'blue, #ff6600'.",
+      "bad_time": "Use a time like 22:00.",
+      "quiet_needs_both": "Set both quiet-hours times, or clear both.",
+      "homekit_not_found": "No HomeKit Bridge with that name. Use the bridge's name as shown under Settings, Devices and services, HomeKit Bridge.",
+      "homekit_yaml": "That HomeKit Bridge is configured in YAML, which overrides any change made here. Add include_entity_globs to its YAML filter instead (see the docs)."
+    }
+  },
+  "selector": {
+    "bridge_protocol": {
+      "options": {
+        "ddp": "DDP (xLights, FPP, WLED)",
+        "e131": "E1.31 / sACN"
+      }
     }
   }
 }

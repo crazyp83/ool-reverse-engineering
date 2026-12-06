@@ -337,3 +337,90 @@ stop_show:
 list_shows:
   name: List shows
   description: List the available shows (with length, songs and whether this setup can play them), the running show, and any show files that failed to load.
+
+apply_theme:
+  name: Apply theme
+  description: Put the Orchestra of Lights, plus the Hue and WLED lights chosen in the options, on a matching holiday or Game Day theme. With no theme (or "today") it uses the Holiday theme sensor; Game Day uses the team colours from the options.
+  fields:
+    theme:
+      name: Theme
+      example: halloween
+      selector:
+        select:
+          custom_value: true
+          options: [today, christmas, new_year, valentines, st_patricks, easter, july_4th, halloween, thanksgiving, game_day]
+    include_ool:
+      name: Orchestra of Lights
+      default: true
+      selector:
+        boolean:
+    include_other_lights:
+      name: Other lights
+      default: true
+      selector:
+        boolean:
+    brightness:
+      name: Brightness
+      default: 80
+      selector:
+        number:
+          min: 1
+          max: 100
+
+run_countdown:
+  name: Run countdown
+  description: Count down to a date and time with the show engine. Holds a starting look, shows one colour a second for the last 10 seconds, then the final look (and optional song) at the target, keeps it for hold_seconds, then restores the earlier state. Start it no more than 1 hour 50 minutes before the target (an automation a few minutes before works well).
+  fields:
+    target:
+      name: Target
+      required: true
+      example: "2026-12-25 07:00:00"
+      selector:
+        datetime:
+    name:
+      name: Name
+      example: Christmas morning
+      selector:
+        text:
+    theme:
+      name: Starting theme
+      example: christmas
+      selector:
+        text:
+    effect:
+      name: Starting effect
+      selector:
+        select:
+          options: [Steady, Glimmer, Sparkle, Starry Night, Lightshow]
+    color:
+      name: Starting colour
+      selector:
+        text:
+    final_theme:
+      name: Final theme
+      default: Colour Frenzy
+      selector:
+        text:
+    final_effect:
+      name: Final effect
+      selector:
+        select:
+          options: [Steady, Glimmer, Sparkle, Starry Night, Lightshow]
+    final_color:
+      name: Final colour
+      selector:
+        text:
+    song:
+      name: Song
+      selector:
+        number:
+          min: 1
+          max: 12
+    hold_seconds:
+      name: Hold
+      default: 60
+      selector:
+        number:
+          min: 5
+          max: 1800
+          unit_of_measurement: s
