@@ -12,7 +12,7 @@
  *
  * Wiring (typical): CE=4, CSN=5, SCK=18, MOSI=23, MISO=19 (adjust to your board).
  * Hub short ID: set HUB_ADDR to your hub's 2-byte group id (TCP a5 list).
- * The values below are an EXAMPLE only (0x12, 0x34).
+ * The values below are a clearly fake EXAMPLE only (0x12, 0x34).
  */
 
 #include <SPI.h>

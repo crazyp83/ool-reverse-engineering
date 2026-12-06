@@ -8,7 +8,7 @@ UNTESTED. Built from static analysis of hub firmware 5.8.3. See [docs/radio-plan
 - 10-byte payloads, auto-ack off, CRC disabled (try CRC_8/16 if silent)
 - Decodes opcodes documented from the firmware TX task
 
-Set `HUB_ADDR` to your hub's 2-byte group id (from the TCP device-list reply). The sketch ships with the example bytes `12 34` only as a format illustration.
+Set `HUB_ADDR` to your hub's 2-byte group id (from the TCP device-list reply). The sketch ships with the clearly fake example bytes `12 34` only as a format illustration.
 
 ## What still needs a capture
 

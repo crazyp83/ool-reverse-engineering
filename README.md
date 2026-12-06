@@ -15,8 +15,8 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Turn the show on and off
 - Select all 44 official themes and the five effect styles
 - Set color and brightness
-- Play, pause, and resume the built-in songs, set volume, and choose loop or random
-- Edit the 12-slot playlist
+- Play, pause, and resume the built-in songs, set volume, and choose loop or random. Songs 7–12 appear only when an Operation 2 speaker is paired, or the Show all 12 songs option is on
+- Edit the 12-slot playlist (the same song gate applies)
 - Read and write the hub's daily on/off timer
 - Read the paired-device list and Bluetooth audio flag
 - Discover the hub on the LAN (UDP) and talk to it with no cloud connection
