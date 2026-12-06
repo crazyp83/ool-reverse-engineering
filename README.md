@@ -56,6 +56,7 @@ The declared HACS minimum is Home Assistant **2026.3.0**, which is the version t
 |-----|----------|
 | [docs/protocol.md](docs/protocol.md) | Framing, handshake, discovery, every opcode, status fields, playlists, timer, dangerous frames |
 | [docs/hardware.md](docs/hardware.md) | FCC IDs, chips, SPI pins, UART header, radio payload format |
+| [docs/hub-versions.md](docs/hub-versions.md) | Every hub generation compared: FCC IDs, chips, firmware lines, update channels, app gating, known issues |
 | [docs/firmware.md](docs/firmware.md) | Static analysis of the bundled hub firmware |
 | [docs/app.md](docs/app.md) | Official app protocol surface (no vendor source is included) |
 | [docs/pairing.md](docs/pairing.md) | Device list, scan, bind, unbind, reset |

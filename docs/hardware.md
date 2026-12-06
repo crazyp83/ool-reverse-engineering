@@ -4,6 +4,8 @@ Identifications come from public FCC exhibits and from static analysis of the hu
 
 Photos are not included in this repository. Use the official exhibits on [fccid.io](https://fccid.io/).
 
+For a side-by-side of every hub generation (Tower, 2023, 2024 V2, Op. 2), see [hub-versions.md](hub-versions.md).
+
 ## Related FCC IDs
 
 | FCC ID | Product (as listed) | Notes |
