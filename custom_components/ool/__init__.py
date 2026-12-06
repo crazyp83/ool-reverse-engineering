@@ -16,10 +16,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_KEY, DANGER_UNLOCK_SECONDS, DEFAULT_PORT, DEVICE_REFRESH_MINUTES, DOMAIN, PASSWORD_MAX_LEN,
+    CONF_KEY, CONF_SHOW_ALL_SONGS, DANGER_UNLOCK_SECONDS, DEFAULT_PORT, DEVICE_REFRESH_MINUTES, DOMAIN, PASSWORD_MAX_LEN,
     PASSWORD_MIN_LEN, PLAY_STATUS, SCAN_INTERVAL_SECONDS, SERVICE_BIND_DEVICE, SERVICE_REFRESH_DEVICES,
     SERVICE_RESET_ALL_LIGHTS, SERVICE_SET_HUB_PASSWORD, SERVICE_START_PAIRING_SCAN, SERVICE_UNBIND_DEVICE,
-    SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH)
+    SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH,
+    op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
     DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState)
 
@@ -164,6 +165,29 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self.devices_error = None
         self.async_update_listeners()
 
+    @property
+    def show_all_songs(self) -> bool:
+        return bool(self.config_entry.options.get(CONF_SHOW_ALL_SONGS, False))
+
+    @property
+    def songs_unlocked(self) -> bool:
+        """Songs 7-12 are offered when an Op. 2-capable device is paired, or the override is on."""
+        return songs_unlocked(self.devices, self.show_all_songs)
+
+    @property
+    def visible_songs(self) -> dict[int, str]:
+        return visible_songs(self.devices, self.show_all_songs)
+
+    def song_name(self, sid: int) -> str | None:
+        return song_display_name(sid, self.devices, self.show_all_songs)
+
+    def require_playable_song(self, sid: int) -> None:
+        """Raise if sid is not a song this hub should be asked to play."""
+        if sid not in SONGS:
+            raise ServiceValidationError(f"Unknown song id {sid}")
+        if sid >= 6 and not self.songs_unlocked:
+            raise ServiceValidationError(op2_song_blocked_message())
+
     async def async_send(self, bodies: list[bytes]) -> None:
         """Send frame bodies in one session and publish the resulting hub state.
 
@@ -194,6 +218,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(async_track_time_interval(
         hass, _refresh_devices, timedelta(minutes=DEVICE_REFRESH_MINUTES)))
     entry.async_on_unload(coordinator.danger.lock)
+
+    async def _options_updated(hass: HomeAssistant, updated: ConfigEntry) -> None:
+        # Recompute source lists / playlist options without reconnecting.
+        coord = getattr(updated, "runtime_data", None)
+        if coord is not None:
+            coord.async_update_listeners()
+
+    entry.async_on_unload(entry.add_update_listener(_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_register_services(hass)
     return True
@@ -268,6 +300,7 @@ async def _async_play_song(call: ServiceCall) -> None:
             raise ServiceValidationError("song must be 1-12 (the numbers shown in the app)")
         sid = n - 1
     coordinator = _coordinator(call.hass)
+    coordinator.require_playable_song(sid)
     await coordinator.async_send([p.body_music_play(sid)])
 
 
@@ -298,6 +331,9 @@ async def _async_set_playlist(call: ServiceCall) -> None:
     if len(ids) > 12:
         raise ServiceValidationError("A playlist can have at most 12 slots")
     coordinator = _coordinator(call.hass)
+    for sid in ids:
+        if sid != p.EMPTY_SLOT:
+            coordinator.require_playable_song(sid)
     await coordinator.async_send([p.body_playlist12(ids)])
 
 

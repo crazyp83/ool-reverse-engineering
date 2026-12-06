@@ -24,7 +24,12 @@ PRESET_THEMES = (0, 1, 2, 4)    # preset lightshows: the app (MyApp.C) always se
 
 # Labels from tab_song_selection.xml (the song picker the app actually shows).
 # strings.xml only has leftover names for songs 1-5 and is unused.
-# IDs 0-5 are the original six; 6-11 are the six newer Op. 2 songs.
+# IDs 0-5 are the original six (confirmed by ear on a first-generation Lightshow Box,
+# 2026-12-06): 0 Jingle Bells (instrumental), 1 Classic Christmas Medley (opens with
+# Joy to the World), 2 Bell Carol (Carol of the Bells), 3 Dance of the Sugar Plum Fairy,
+# 4 Deck the Halls, 5 Religious Medley (opens with Away in a Manger).
+# IDs 6-11 are the six Op. 2 songs. A first-generation Lightshow Box (product id 3)
+# is silent on 6-10 (11 was not captured; treated as silent, matching the app's gate).
 SONGS: dict[int, str] = {
     0: "Jingle Bells (Instrumental)",
     1: "Classic Christmas Medley",
@@ -43,7 +48,52 @@ MUSIC_MODES: dict[int, str] = {0: "Loop", 1: "Random"}
 PLAY_STATUS: dict[int, str] = {0: "idle", 1: "playing", 2: "paused", 3: "resumed"}  # 3 = the app's resume; there is no stop frame
 EMPTY_SLOT = 255
 EMPTY_OPTION = "Empty"
-PLAYLIST_OPTIONS = [EMPTY_OPTION] + list(SONGS.values())
+UNAVAILABLE_OP2 = "Unavailable (Op.2 song)"
+# Product ids that unlock songs 7-12 in the official app (HomeActivity.B()):
+# Virtuoso Speaker, Merry Moves Projection Set, Speaker Op. 2, Premium Speaker, and unnamed 53.
+OP2_UNLOCK_IDS = frozenset({32, 45, 46, 47, 53})
+SONGS_GEN1: dict[int, str] = {k: v for k, v in SONGS.items() if k < 6}
+PLAYLIST_OPTIONS = [EMPTY_OPTION] + list(SONGS.values())  # all 12; entities narrow this at runtime
+CONF_SHOW_ALL_SONGS = "show_all_songs"
+
+def devices_unlock_op2(devices) -> bool:
+    """True if the paired-device list contains a product id that unlocks 12 songs in the app."""
+    if devices is None:
+        return False
+    rows = devices.devices if hasattr(devices, "devices") else devices
+    for item in rows or []:
+        try:
+            pid = int(item.get("product_id", -1))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if pid in OP2_UNLOCK_IDS:
+            return True
+    return False
+
+
+def songs_unlocked(devices, show_all: bool = False) -> bool:
+    """True when songs 7-12 should be offered (override, or an Op. 2-capable device is paired)."""
+    return bool(show_all) or devices_unlock_op2(devices)
+
+
+def visible_songs(devices, show_all: bool = False) -> dict[int, str]:
+    return dict(SONGS) if songs_unlocked(devices, show_all) else dict(SONGS_GEN1)
+
+
+def song_display_name(sid: int, devices, show_all: bool = False) -> str | None:
+    """Label for a song id in the current playlist / source. Empty slots are None."""
+    if sid == EMPTY_SLOT:
+        return None
+    if sid in SONGS and sid >= 6 and not songs_unlocked(devices, show_all):
+        return UNAVAILABLE_OP2
+    return SONGS.get(sid, f"Song {sid + 1}")
+
+
+def op2_song_blocked_message() -> str:
+    return (
+        "Songs 7–12 need an Operation 2 speaker (or turn on “Show all 12 songs” "
+        "in the integration options). A first-generation Lightshow Box is silent on those tracks."
+    )
 
 # ---- Danger zone / pairing
 DANGER_UNLOCK_SECONDS = 120          # the Danger zone switch relocks itself after this long

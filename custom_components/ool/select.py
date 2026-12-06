@@ -7,7 +7,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OOLCoordinator
-from .const import EFFECTS, EMPTY_OPTION, EMPTY_SLOT, HOLIDAY_THEMES, MUSIC_MODES, PRESET_THEMES, PLAYLIST_OPTIONS, SONGS
+from .const import EFFECTS, EMPTY_OPTION, EMPTY_SLOT, HOLIDAY_THEMES, MUSIC_MODES, PRESET_THEMES, UNAVAILABLE_OP2, op2_song_blocked_message
 from .entity import OOLEntity
 from . import protocol as p
 
@@ -62,13 +62,20 @@ class OOLPlaylistSlot(OOLEntity, SelectEntity):
     """One of the hub's 12 playlist slots. Empty is 0xFF. Changing a slot writes the full 12-slot list."""
 
     _attr_icon = "mdi:playlist-music"
-    _attr_options = PLAYLIST_OPTIONS
     _attr_entity_registry_enabled_default = True
 
     def __init__(self, coordinator: OOLCoordinator, index: int) -> None:
         super().__init__(coordinator, f"playlist_slot_{index + 1}")
         self._index = index
         self._attr_name = f"Playlist slot {index + 1}"
+
+    @property
+    def options(self) -> list[str]:
+        opts = [EMPTY_OPTION] + list(self.coordinator.visible_songs.values())
+        current = self.current_option
+        if current and current not in opts:
+            opts.append(current)
+        return opts
 
     @property
     def current_option(self) -> str | None:
@@ -78,13 +85,18 @@ class OOLPlaylistSlot(OOLEntity, SelectEntity):
         sid = songs[self._index]
         if sid == EMPTY_SLOT:
             return EMPTY_OPTION
-        return SONGS.get(sid)
+        return self.coordinator.song_name(sid)
 
     async def async_select_option(self, option: str) -> None:
+        if option == UNAVAILABLE_OP2:
+            raise ServiceValidationError(op2_song_blocked_message())
         songs = list(self.coordinator.data.songs)[:12] + [EMPTY_SLOT] * 12
         songs = songs[:12]
         if option == EMPTY_OPTION:
             songs[self._index] = EMPTY_SLOT
         else:
-            songs[self._index] = next(k for k, v in SONGS.items() if v == option)
+            allowed = {name: sid for sid, name in self.coordinator.visible_songs.items()}
+            if option not in allowed:
+                raise ServiceValidationError(f"Unknown or unavailable song: {option}")
+            songs[self._index] = allowed[option]
         await self.coordinator.async_send([p.body_playlist12(songs)])

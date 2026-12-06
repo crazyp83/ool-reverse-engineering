@@ -4,14 +4,13 @@ from homeassistant.components.media_player import (
     MediaPlayerEntity, MediaPlayerEntityFeature, MediaPlayerState)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OOLCoordinator
-from .const import EMPTY_SLOT, SONGS
+from .const import EMPTY_SLOT, SONGS, UNAVAILABLE_OP2, op2_song_blocked_message
 from .entity import OOLEntity
 from . import protocol as p
-
-SONG_IDS = {name: sid for sid, name in SONGS.items()}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -25,10 +24,18 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
     _attr_supported_features = (
         MediaPlayerEntityFeature.PLAY | MediaPlayerEntityFeature.PAUSE | MediaPlayerEntityFeature.STOP
         | MediaPlayerEntityFeature.VOLUME_SET | MediaPlayerEntityFeature.SELECT_SOURCE)
-    _attr_source_list = list(SONGS.values())
 
     def __init__(self, coordinator: OOLCoordinator) -> None:
         super().__init__(coordinator, "speaker")
+
+    @property
+    def source_list(self) -> list[str]:
+        names = list(self.coordinator.visible_songs.values())
+        # HA requires the current source to be in the list.
+        src = self.source
+        if src and src not in names:
+            names.append(src)
+        return names
 
     @property
     def state(self) -> MediaPlayerState:
@@ -41,7 +48,7 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
 
     @property
     def source(self) -> str | None:
-        return SONGS.get(self.coordinator.data.play_index)
+        return self.coordinator.song_name(self.coordinator.data.play_index)
 
     @property
     def media_title(self) -> str | None:
@@ -57,20 +64,26 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
                 names.append(None)
                 numbers.append(0)
             else:
-                names.append(SONGS.get(sid, f"Song {sid + 1}"))
+                names.append(self.coordinator.song_name(sid) or f"Song {sid + 1}")
                 numbers.append(sid + 1)
         return {
             "playlist": [n for n in names if n],
             "playlist_slots": names,
             "playlist_song_numbers": numbers,
+            "op2_songs": "available" if self.coordinator.songs_unlocked else "hidden",
         }
 
     async def async_media_play(self) -> None:
         # Paused: send the app's resume frame (aa 00 00 01 03). Otherwise start the last song id.
         if self.coordinator.data.play_status == 2:
             await self.coordinator.async_send([p.body_music_resume()])
-        else:
-            await self.coordinator.async_send([p.body_music_play(self.coordinator.data.play_index)])
+            return
+        sid = self.coordinator.data.play_index
+        try:
+            self.coordinator.require_playable_song(sid)
+        except ServiceValidationError as err:
+            raise HomeAssistantError(str(err)) from err
+        await self.coordinator.async_send([p.body_music_play(sid)])
 
     async def async_media_pause(self) -> None:
         await self.coordinator.async_send([p.body_music_pause()])
@@ -83,4 +96,9 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
         await self.coordinator.async_send([p.body_music_volume(round(volume * 100))])
 
     async def async_select_source(self, source: str) -> None:
-        await self.coordinator.async_send([p.body_music_play(SONG_IDS[source])])
+        if source == UNAVAILABLE_OP2:
+            raise ServiceValidationError(op2_song_blocked_message())
+        allowed = {name: sid for sid, name in self.coordinator.visible_songs.items()}
+        if source not in allowed:
+            raise ServiceValidationError(f"Unknown or unavailable song: {source}")
+        await self.coordinator.async_send([p.body_music_play(allowed[source])])
