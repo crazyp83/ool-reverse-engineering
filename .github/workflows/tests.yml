@@ -15,10 +15,12 @@ jobs:
           python-version: "3.13"
       - name: Install PyYAML (show files)
         run: python3 -m pip install pyyaml
-      - name: Run standalone protocol, danger-zone and engine tests
+      - name: Run standalone protocol, danger-zone, engine and extras tests
         run: |
           # These are standalone scripts with a fake hub. They do not need
           # Home Assistant or network access to a real hub.
           python3 tests/test_protocol.py
           python3 tests/test_danger.py
           python3 tests/test_engine.py
+          python3 tests/test_extras.py
+          python3 tests/test_homekit_sync.py

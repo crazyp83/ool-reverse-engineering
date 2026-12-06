@@ -85,3 +85,108 @@
       data:
         title: Orchestra of Lights
         message: "The hub stopped answering and was power-cycled ({{ trigger.event.data.power_cycles }} so far)."
+
+# ---- 0.5.0: smarter schedules, countdowns and holiday themes (all disabled)
+
+- id: ool_example_show_only_when_home
+  alias: "OOL example: evening show only when someone is home"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: sun
+      event: sunset
+  condition:
+    - "{{ states('zone.home') | int(0) > 0 }}"   # zone.home's state is the number of people home
+  action:
+    - service: ool.apply_theme
+      data: {theme: today}
+
+- id: ool_example_stop_in_bad_weather
+  alias: "OOL example: stop the show in rain or high wind"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: state
+      entity_id: weather.home           # change me
+  condition:
+    - "{{ states('weather.home') in ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'hail', 'windy', 'windy-variant'] or (state_attr('weather.home', 'wind_speed') | float(0)) > 40 }}"
+  action:
+    - service: ool.stop_show
+      data: {restore: true}
+    - service: media_player.media_pause
+      target: {entity_id: media_player.orchestra_of_lights_hub_speaker}
+
+- id: ool_example_calmer_after_10pm
+  alias: "OOL example: calmer, dimmer lights after 10 PM"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: time
+      at: "22:00:00"
+  condition:
+    - condition: state
+      entity_id: light.orchestra_of_lights_hub
+      state: "on"
+  action:
+    - service: ool.stop_show
+      data: {restore: false}
+    - service: light.turn_on
+      target: {entity_id: light.orchestra_of_lights_hub}
+      data: {effect: Warm White, brightness: 90}
+    - service: select.select_option
+      target: {entity_id: select.orchestra_of_lights_hub_effect_style}
+      data: {option: Glimmer}
+
+- id: ool_example_quiet_hours_music_block
+  alias: "OOL example: pause music that starts during quiet hours"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: state
+      entity_id: sensor.orchestra_of_lights_hub_music_status
+      to: [playing, resumed]
+  condition:
+    - condition: time
+      after: "21:30:00"
+      before: "08:00:00"
+  action:
+    - service: media_player.media_pause
+      target: {entity_id: media_player.orchestra_of_lights_hub_speaker}
+
+- id: ool_example_christmas_morning
+  alias: "OOL example: Christmas morning countdown"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: time
+      at: "06:55:00"
+  condition:
+    - "{{ now().month == 12 and now().day == 25 }}"
+  action:
+    - service: ool.run_show
+      data: {show: "Christmas morning"}
+
+- id: ool_example_holiday_theme_daily
+  alias: "OOL example: switch to today's holiday theme at sunset"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: sun
+      event: sunset
+  condition:
+    - "{{ states('sensor.orchestra_of_lights_hub_holiday_theme') != 'none' }}"
+  action:
+    - service: ool.apply_theme
+      data: {theme: today}
+
+- id: ool_example_game_day
+  alias: "OOL example: Game Day colours when the game starts"
+  initial_state: false
+  mode: single
+  trigger:
+    - platform: state
+      entity_id: sensor.my_team         # change me (TeamTracker or similar)
+      to: IN
+  action:
+    - service: ool.apply_theme
+      data: {theme: game_day}

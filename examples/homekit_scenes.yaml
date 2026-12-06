@@ -1,0 +1,142 @@
+# Siri / Apple Home "scenes" for the Orchestra of Lights integration (0.5.0).
+# Paste these into scripts.yaml, then add each script.* id to your HomeKit Bridge filter
+# (see docs/home-assistant.md, "Siri and Apple Home scenes"). Scripts show up in Apple Home
+# as switches; say "Hey Siri, turn on Party Mode". Entity ids assume the hub device is named
+# "Orchestra of Lights Hub"; change them if yours differ.
+
+ool_start_light_show:
+  alias: Start Light Show
+  icon: mdi:string-lights
+  description: Christmas LightShow at full brightness with the playlist at 19% volume. Other lights follow the music if they are configured.
+  mode: single
+  sequence:
+    - action: ool.stop_show
+      data:
+        restore: false
+      continue_on_error: true
+    - action: media_player.volume_set
+      target:
+        entity_id: media_player.orchestra_of_lights_hub_speaker
+      data:
+        volume_level: 0.19
+    - action: light.turn_on
+      target:
+        entity_id: light.orchestra_of_lights_hub
+      data:
+        effect: Christmas LightShow
+        brightness: 255
+    - action: select.select_option
+      target:
+        entity_id: select.orchestra_of_lights_hub_effect_style
+      data:
+        option: Lightshow
+    - action: ool.play_song
+      data:
+        song: 2
+      continue_on_error: true          # refused during quiet hours; the lights still come on
+    - action: switch.turn_on
+      target:
+        entity_id: switch.orchestra_of_lights_hub_sync_other_lights_to_music
+
+ool_party_mode:
+  alias: Party Mode
+  icon: mdi:party-popper
+  description: Colour Frenzy plus an upbeat song at 19% volume; other lights pulse to the tempo.
+  mode: single
+  sequence:
+    - action: ool.stop_show
+      data:
+        restore: false
+      continue_on_error: true
+    - action: media_player.volume_set
+      target:
+        entity_id: media_player.orchestra_of_lights_hub_speaker
+      data:
+        volume_level: 0.19
+    - action: light.turn_on
+      target:
+        entity_id: light.orchestra_of_lights_hub
+      data:
+        effect: Colour Frenzy
+        brightness: 255
+    - action: select.select_option
+      target:
+        entity_id: select.orchestra_of_lights_hub_effect_style
+      data:
+        option: Lightshow
+    - action: ool.play_song
+      data:
+        song: 3
+      continue_on_error: true
+    - action: switch.turn_on
+      target:
+        entity_id: switch.orchestra_of_lights_hub_sync_other_lights_to_music
+
+ool_movie_night:
+  alias: Movie Night
+  icon: mdi:movie-open
+  description: Stops shows and music and dims the display to a steady warm white.
+  mode: single
+  sequence:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.orchestra_of_lights_hub_sync_other_lights_to_music
+    - action: ool.stop_show
+      data:
+        restore: false
+      continue_on_error: true
+    - action: media_player.media_pause
+      target:
+        entity_id: media_player.orchestra_of_lights_hub_speaker
+      continue_on_error: true
+    - action: light.turn_on
+      target:
+        entity_id: light.orchestra_of_lights_hub
+      data:
+        effect: Warm White
+        brightness: 40
+    - action: select.select_option
+      target:
+        entity_id: select.orchestra_of_lights_hub_effect_style
+      data:
+        option: Steady
+      continue_on_error: true
+
+ool_holiday_theme:
+  alias: Holiday Theme
+  icon: mdi:calendar-star
+  description: Today's holiday theme on the display (and on Hue/WLED lights if configured). Falls back to Christmas LightShow on days with no holiday.
+  mode: single
+  sequence:
+    - action: ool.apply_theme
+      data:
+        theme: today
+      continue_on_error: true
+    - if:
+        - condition: state
+          entity_id: sensor.orchestra_of_lights_hub_holiday_theme
+          state: none
+      then:
+        - action: light.turn_on
+          target:
+            entity_id: light.orchestra_of_lights_hub
+          data:
+            effect: Christmas LightShow
+
+ool_stop_show:
+  alias: Stop Show
+  icon: mdi:stop-circle
+  description: Stops a running show (putting back the earlier look), pauses the music and stops the music sync. The lights stay on.
+  mode: single
+  sequence:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.orchestra_of_lights_hub_sync_other_lights_to_music
+    - action: ool.stop_show
+      data:
+        restore: true
+      continue_on_error: true
+    - action: media_player.media_pause
+      target:
+        entity_id: media_player.orchestra_of_lights_hub_speaker
+      continue_on_error: true
