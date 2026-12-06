@@ -1,6 +1,6 @@
 # Home Assistant integration
 
-Domain: `ool`. Version: **0.3.0**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
+Domain: `ool`. Version: **0.3.4**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
 
 ## Install
 
@@ -29,7 +29,7 @@ Pick one:
 
 Restart Home Assistant, then go to Settings → Devices & services → Add integration → **Gemmy Orchestra of Lights**. Enter a host the HA machine can reach (IP or hostname) and the hub password you set in the official app.
 
-Close the official Orchestra of Lights app completely before you add or reload the integration. The hub accepts only one TCP client at a time.
+Close the official Orchestra of Lights app completely before you add or reload the integration. On firmware **5.7.2 and later** (including the reference 5.8.3 hub) the hub accepts only one TCP client at a time. The 2023 manuals advertised up to three concurrent clients; treat that as untested on 5.5–5.6 hubs.
 
 ### Config flow
 
@@ -45,9 +45,9 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Effect style | `select` | Steady, Glimmer, Sparkle, Starry Night, Lightshow. Preset shows (themes 0, 1, 2, 4) are always sent with Lightshow; other styles are refused for those themes |
 | Speaker | `media_player` | Play, pause, resume, volume. Play may turn the lights on. Play while paused sends the app's resume frame. The hub has no stop frame, so `media_stop` pauses |
 | Music mode | `select` | Loop or Random |
-| Playlist slot 1–12 | `select` | Song name or Empty. Songs 7–12 appear only when an Operation 2 speaker is paired, or the **Show all 12 songs** option is on. A leftover Operation 2 id on a first-generation setup shows as Unavailable (Op.2 song) |
+| Playlist slot 1–12 | `select` | Song name or Empty. Songs 7–12 appear only when an Operation 2 speaker is paired, or the **Show all 12 songs** option is on. A leftover Operation 2 id on a first-generation setup shows as Unavailable (Op.2 song). On hubs that do not qualify for the 12-slot playlist frame (radio version below 3, or firmware that does not sort after 5.7.2), slots 7–12 are unavailable |
 | Music status | `sensor` | idle / playing / paused / resumed (`resumed` = playing again after a pause) |
-| Firmware | `sensor` (diagnostic) | For example 5.8.3 / radio 4 |
+| Firmware | `sensor` (diagnostic) | Version string (for example 5.8.3). Attributes include generation (V2, 2023, or Tower), radio version, playlist slot count, expected TCP client limit, and whether the hub is untested |
 | Wi-Fi signal | `sensor` (diagnostic) | RSSI; `unknown` or unavailable on Ethernet (`ff`) |
 | Paired devices | `sensor` (diagnostic) | Bound-slot count. Attributes: group, device list (product, type, slot, bound, key). Polled every 10 minutes, first refresh shortly after setup |
 | Timer | `switch` | Arms the hub's daily schedule |
@@ -68,7 +68,7 @@ Safe (no danger-zone unlock):
 | Service | Fields | Notes |
 |---------|--------|-------|
 | `set_timer` | `enable`, `on_time`, `off_time` (each optional) | Unspecified fields keep their current values. Leave disabled if automations drive the lights |
-| `set_playlist` | `songs` (required) | App numbers 1–12, or 0 for empty; padded to 12 slots. Default order example: `[2, 1, 3, 4, 6, 5]`. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on |
+| `set_playlist` | `songs` (required) | App numbers 1–12, or 0 for empty; padded to 6 or 12 slots depending on the hub (see Compatibility). Default order example: `[2, 1, 3, 4, 6, 5]`. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on, and also if the hub only supports 6 playlist slots |
 | `play_song` | `song` (required) | App number 1–12 or the song name. May turn the lights on. Songs 7–12 are rejected unless an Operation 2 speaker is paired or **Show all 12 songs** is on |
 | `refresh_devices` | none | Read-only list; returns the parsed devices when the service supports a response |
 
@@ -84,7 +84,21 @@ Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is
 | `wifi_join` | `ssid`, `password`, optional `auth` (default 3 = WPA2-PSK, inferred), `confirm` | The hub may drop off while it switches network |
 | `scan_and_bind_all` | optional `timeout` (5–120 s, default 30), `confirm` | App's scan + bind-all path. Bluetooth is not turned back on. Already-paired devices are left alone. Tested on a fake hub only |
 
-Always blocked, even with the danger zone unlocked: firmware update (`a6 bb`), `a6 08`, `a6 0b`, group rename (`a5 03`), Wi-Fi scan (`a1 00`).
+Always blocked, even with the danger zone unlocked: firmware update (`a6 bb` and the older `a6 0b`), `a6 08`, group rename (`a5 03`), Wi-Fi scan (`a1 00`).
+
+## Compatibility by hub generation
+
+The integration talks to the Ethernet / Wi-Fi ESP32 hubs over TCP 8087. Generation is inferred from the firmware version string and the radio-version byte in `a6 02`.
+
+| Hub | Firmware | Playlist | TCP clients | Integration |
+|---|---|---|---|---|
+| 2024–2025 V2 (GPO883047B, model 883047) | 5.8.3 (reference unit, confirmed by label) | 12 slots (`aa 06`) | 1 | **Known** — live-tested |
+| Same V2 line at exactly 5.7.2 | 5.7.2 | 6 slots (`aa 05`; the app's string compare is "after 5.7.2") | 1 | Likely; not live-tested here |
+| 2023 hub (GPO883047) still on 5.5.x–5.6.3 | 5.5–5.6 | 6 slots | up to 3 (2023 manual; untested here) | Likely for lights, music, timer, and clock |
+| Op. 2 hub (model 881995) | unpublished | unknown | unknown | Unknown; no public internals or firmware image |
+| 2018 Tower (GPO114357) | 3.x | unknown | unknown | Untested. A 3.x version or a radio byte below 3 is logged as a warning |
+
+Playing songs 7–12 still needs an Op. 2 speaker or projector even on a 12-slot V2 hub. Official notes allow the new songs on an Op. 2 hub or a 2024–2025 hub **and** an Op. 2 speaker (Universal Virtuoso or Merry Moves Spotlight Set). Previous-generation lights glow warm / complementary white during those tracks.
 
 ## Example automations
 
@@ -198,10 +212,10 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 
 ## Limitations
 
-- The official app and this integration share one TCP slot. Brief conflicts are normal; wait and retry.
+- The official app and this integration share one TCP slot on 5.7.2+ hubs. Brief conflicts are normal; wait and retry.
 - Playing music can turn the lights on. Pause, resume, and `media_stop` (which is a pause) do not turn them off. Turn the light off to silence the speaker completely.
 - The hub has no stop frame. `media_player.media_stop` sends pause; `media_play` while paused sends resume.
-- Songs 7–12 are hidden unless the paired-device list includes product id 32, 45, 46, 47, or 53 (the same check the official app uses). Turn on **Show all 12 songs** in the integration options to always list them. A first-generation Lightshow Box is silent on those tracks. If a playlist slot already holds one of those ids, it shows as **Unavailable (Op.2 song)**.
+- Songs 7–12 are hidden unless the paired-device list includes product id 32, 45, 46, 47, or 53 (the same check the official app uses). Turn on **Show all 12 songs** in the integration options to always list them. A first-generation Lightshow Box is silent on those tracks. If a playlist slot already holds one of those ids, it shows as **Unavailable (Op.2 song)**. On hubs that do not qualify for the 12-slot write, slots 7–12 stay unavailable even when the option is on.
 - The hub clock is set from **Home Assistant's configured time zone** on every connection, so the hub timer follows daylight saving time. Set your time zone in Home Assistant (Settings > System > General).
 - Sessions are spaced at least **1 second** apart (5 seconds after a failure). A burst of rapid reconnects can lock port 8087 until the hub is power-cycled.
 - Your own music on the speaker is Bluetooth from a phone, not controllable via the hub.

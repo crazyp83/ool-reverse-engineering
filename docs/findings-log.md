@@ -71,6 +71,16 @@ Integration 0.3.3 now hides songs 7–12 unless the paired-device list includes 
 
 The documented example group id was changed from a live suffix to the clearly fake value `12 34`.
 
+## 2026-12-06 — Integration 0.3.4; Op. 2 hub internals still unpublished
+
+Playlist writes now follow the official app: 12-slot `aa 06` only when the radio byte is 3 or higher and the firmware version string sorts after "5.7.2"; otherwise 6-slot `aa 05`. Firmware 5.7.2 itself stays on 6 slots. The Firmware sensor reports generation, radio version, playlist slot count, and expected TCP client limit. Tower hubs and radio versions below 3 are flagged untested. Both firmware-update frames (`a6 0b` and `a6 bb`) remain hard-blocked.
+
+The reference hub's label is **FCC ID GPO883047B, model 883047**, photographed 2026-12-06.
+
+Official Op. 2 notes (App Store 3.1.8 / 3.1.9, orchestraoflights.com, PR Newswire 2026-10-23) say songs 7–12 need an Op. 2 hub or a 2024–2025 hub **and** an Op. 2 speaker (Universal Virtuoso or Merry Moves Spotlight Set). Previous-generation lights glow warm / complementary white during the new songs. The Op. 2 hub is marketed at up to 60 items, sold at Lowe's. App 3.1.8 listed 2025 hub enhancements (faster scan, faster binding and super-reset).
+
+A search for teardown or internal photos of the Op. 2 hub (model 881995) found none: no FCC grant under that model, no ISED listing recovered, no board shots on YouTube, Reddit, Lowe's, GitHub, Hackaday, or Facebook. Official product photos show only the closed case. Public app builds stop at iOS 3.1.9 and Android 4.3.x; both the 4.3.x bundled `ota.bin` and the live CDN file remain firmware 5.8.3. No 3.2.x app and no newer hub image were found, so the 881995 firmware is still unknown.
+
 ## Still parked
 
 Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md).
