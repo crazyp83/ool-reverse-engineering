@@ -99,7 +99,18 @@ These names are what the official app's pickers use, and what the integration sh
 11. Santa's Gonna Swing Tonight
 12. Have Yourself a Merry Little Christmas
 
-Songs 7–12 need an Operation 2 speaker. On a first-generation Lightshow Box they are completely silent, even though the hub accepts the command. The official app hides them unless an Operation 2 speaker is paired, and the Home Assistant integration does the same (there is a **Show all 12 songs** option if you want them listed anyway). Playing a built-in song can turn the lights on; pausing the music does not turn them off. The hub has a resume frame but no stop frame (the app's stop is pause); resume after pause was confirmed by ear.
+### Which songs will my setup play?
+
+Songs 7–12 need two things: a **2024–2025 or Operation 2 hub**, and an **Operation 2 speaker or projector** (the Universal Virtuoso Speaker, or the Merry Moves Spotlight Set). Previous-generation speakers and projectors play only the original six songs; during songs 7–12 they stay silent and older lights glow warm white.
+
+| Your hardware | Songs you will hear |
+|---------------|---------------------|
+| 2018 Tower hub, or 2023 Ethernet hub (firmware 5.5–5.6) | Songs 1–6 only |
+| 2024–2025 or Operation 2 hub, with only a first-generation Lightshow Box, Speaker, or Projection Set | Songs 1–6. The hub can send 7–12, but those speakers are silent |
+| 2024–2025 or Operation 2 hub, with an Operation 2 Virtuoso or Merry Moves set | All 12 |
+| A mix of Operation 2 and original speakers/projectors on a 2024–2025 or Operation 2 hub | All 12 play on the Operation 2 items. Original speakers and projectors are silent on 7–12, and older lights glow warm white |
+
+The official app hides songs 7–12 unless an Operation 2 speaker or projector is paired. The Home Assistant integration does the same, and also hides them on a 2023 or Tower hub. There is a **Show all 12 songs** option if you want them listed anyway; it cannot enable them on an older hub. Playing a built-in song can turn the lights on; pausing the music does not turn them off. The hub has a resume frame but no stop frame (the app's stop is pause); resume after pause was confirmed by ear.
 
 ## Bluetooth: your own audio
 

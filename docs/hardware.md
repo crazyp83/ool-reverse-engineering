@@ -121,6 +121,11 @@ The outlets are **separate channels**. Two of them blinked at clearly different 
 
 The hub's device list (`a5 00 01`) holds a 6-byte key per device. The first two bytes, little-endian, are the **product id**. The official app only turns that id into a name (and uses a few ids to unlock Op. 2 features); **neither the app nor the hub firmware carries any capability data** (single color versus color, outlets, Bluetooth). The hub sends one theme, color, and music payload to every device and each device renders it itself, so "single color" behavior is a property of the hardware. Gemmy notes that previous-generation lights glow warm white during the six Op. 2 songs.
 
+Audio-capable items fall into two groups:
+
+- **Original-6 audio** (product ids 2, 3, 4, 5): the first-generation Speaker, Lightshow Box, and Projection Sets. They play songs 1–6 only. Confirmed on a Lightshow Box (id 3): ids 6–10 were silent (id 11 not captured, treated as silent).
+- **Op. 2 audio** (product ids 32, 45, 46, 47, 53): the Universal Virtuoso Speaker, Merry Moves Spotlight Set, Speaker Op. 2, Premium Speaker Op. 2, and an unnamed id 53. These are what the official app uses to unlock songs 7–12. Official notes (App Store 3.1.8/3.1.9 and a 2026-10-23 Gemmy release) also require a 2024–2025 or Op. 2 hub.
+
 Hub limits: **60 items** per hub (Gemmy FAQ and the app's limit; the firmware's bind handler has no cap other than frame length). Up to about 216 W (1.8 A) of lights end to end on one plug. The columns below say where each fact comes from: *app* = names in the app source, *official* = Gemmy manuals, FAQ, product pages.
 
 ### Original generation ("Op. 1")

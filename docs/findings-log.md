@@ -81,6 +81,10 @@ Official Op. 2 notes (App Store 3.1.8 / 3.1.9, orchestraoflights.com, PR Newswir
 
 A search for teardown or internal photos of the Op. 2 hub (model 881995) found none: no FCC grant under that model, no ISED listing recovered, no board shots on YouTube, Reddit, Lowe's, GitHub, Hackaday, or Facebook. Official product photos show only the closed case. Public app builds stop at iOS 3.1.9 and Android 4.3.x; both the 4.3.x bundled `ota.bin` and the live CDN file remain firmware 5.8.3. No 3.2.x app and no newer hub image were found, so the 881995 firmware is still unknown.
 
+## 2026-12-06 — Speaker and projector song compatibility (0.3.5)
+
+Official App Store and Gemmy notes, plus the live Lightshow Box check, are now applied in the integration: songs 7–12 need an Operation 2 speaker or projector *and* a 2024–2025 or Operation 2 hub. First-generation Lightshow Boxes, Speakers, and Projection Sets play only the original six. The speaker entity reports which paired audio devices are which, and warns (once per play, plus a `silent_devices` attribute) when a song 7–12 is playing while original-6 speakers are still paired. Source names stay short for HomeKit.
+
 ## Still parked
 
 Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md).
