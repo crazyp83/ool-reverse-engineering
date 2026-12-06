@@ -3,6 +3,7 @@
 ## Open items (research)
 
 - Capture the 2.4 GHz show link (data rate, CRC, address width, bind and beat packets). Parked; see [radio-plan.md](radio-plan.md).
+- Per-outlet control of the Lightshow Box would need an RF capture; the box has separate channels but no known per-outlet command. See [hardware.md](hardware.md).
 - Confirm the hub's P1 header pinout with a continuity check.
 - Confirm whether a wrong hub password returns `a0 01 00`.
 - Confirm whether play-after-pause resumes or restarts, with a speaker you can hear.

@@ -107,6 +107,11 @@ The speakers can play **your own music over Bluetooth from a phone**, separately
 
 That path does not go through the hub, so Home Assistant cannot start, stop, or change that playlist. The integration's speaker entity only controls the **built-in** show songs, volume, and loop/random mode. There is also a Bluetooth-audio switch that follows the official app's Bluetooth on/off command for the show hardware.
 
+
+## Lightshow Box outlets
+
+You can plug ordinary (non-smart) lights into the Lightshow Box and they will follow the show: steady when the show is on, off when the show is off, and flashing with the music. Keep each outlet within **1.25 A**, the rating marked on the four side outlets. All six outlets on the box (the four rated ones and the two corner outlets) behave this way. You cannot switch one outlet independently of the others from the app or from Home Assistant.
+
 ## Reset and re-pair
 
 If a device will not join, or you need to start the show over:

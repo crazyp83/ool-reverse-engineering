@@ -38,6 +38,14 @@ Dated notes from 5–6 December 2026 (America/New_York). Written in neutral word
 - **Burst lock-up:** a stress test of about 100 rapid reconnects left the hub answering ICMP but refusing TCP 8087. Closing the official app was not enough; a **power cycle** restored the port. Session spacing is now at least 1 second (5 seconds after a failure).
 - `scan_and_bind_all` was added to follow the official app's scan-then-bind-all path. It is tested against a fake hub only.
 
+
+## 2026-12-06 — Lightshow Box outlets
+
+- A live test of the Lightshow Box found **6 AC outlets**: four side outlets labeled 125 V 60 Hz, max 1.25 A, plus two unlabeled corner outlets.
+- All six are hub-switched: steady while the show is on, off when the show is off, and they flash with music. The corner outlets are not always-on pass-through.
+- Two outlets blinked at clearly different rates during the same song, so they are **separate channels**. The box generates the pattern itself; no per-outlet hub command is known. See [hardware.md](hardware.md).
+- The on, off, and music steps were also sent from the Home Assistant integration, which behaved as expected.
+
 ## Still parked
 
 Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md).

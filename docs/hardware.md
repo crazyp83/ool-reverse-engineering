@@ -101,3 +101,18 @@ The bundled firmware image is a plaintext ESP image (`0xE9`) with `secure_versio
 ## BLE
 
 The hub has a BLE radio (FCC). The official app uses BLE during setup (scan names containing `OOL`; a GATT service with write and notify characteristics). Day-to-day show control is the local TCP protocol, not BLE. Speaker audio from a phone is classic Bluetooth to the speaker, not the hub.
+
+## Lightshow Box outlets
+
+The Lightshow Box (speaker / light-show box, FCC ID [GPO883103B](https://fccid.io/GPO883103B)) has **6 AC outlets**:
+
+- 4 side outlets, each labeled 125 V, 60 Hz, max **1.25 A**
+- 2 unlabeled corner outlets
+
+A live test on 6 December 2026 found that **all 6 are hub-switched**, including the corner outlets:
+
+- Steady on while the show is on
+- Off when the show is off
+- They flash with the built-in show music
+
+The outlets are **separate channels**. Two of them blinked at clearly different rates during the same song. The box generates that pattern itself. The hub only sends the same on/off, theme, and music commands it sends to every other device; no per-outlet command is known. Independent outlet control would need a radio capture (see [radio-plan.md](radio-plan.md) and [roadmap.md](roadmap.md)).
