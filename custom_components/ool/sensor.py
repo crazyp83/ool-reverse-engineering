@@ -12,7 +12,7 @@ from .entity import OOLEntity
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     c = entry.runtime_data
-    async_add_entities([OOLPlayStatus(c), OOLRssi(c), OOLFirmware(c), OOLPairedDevices(c)])
+    async_add_entities([OOLPlayStatus(c), OOLRssi(c), OOLFirmware(c), OOLPairedDevices(c), OOLWatchdog(c)])
 
 
 class OOLPlayStatus(OOLEntity, SensorEntity):
@@ -100,3 +100,28 @@ class OOLPairedDevices(OOLEntity, SensorEntity):
             attrs["known_devices"] = len(d.devices)
             attrs["devices"] = d.devices   # key, product_id, type, slot, bound
         return attrs
+
+
+class OOLWatchdog(OOLEntity, SensorEntity):
+    """Hub watchdog: how many times the hub has been power-cycled through its smart plug."""
+
+    _attr_name = "Watchdog power cycles"
+    _attr_icon = "mdi:restart-alert"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "watchdog")
+
+    @property
+    def available(self) -> bool:
+        return True   # most useful exactly when the hub is not answering
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.watchdog.cycles
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        c = self.coordinator
+        return {**c.watchdog.as_dict(), "hub_power_switch": c.hub_power_switch,
+                "queue": dict(c.queue.stats), "flashes": dict(c.flashes.counts)}

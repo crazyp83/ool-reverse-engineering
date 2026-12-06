@@ -25,6 +25,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "timer": [st.timer_enabled, st.timer_start, st.timer_stop], "songs": st.songs,
         },
         "danger_zone_unlocked": c.danger.unlocked,
+        "queue": {**c.queue.stats, "mode": c.queue.mode, "busy_owner": c.queue.owner,
+                  "show_running": c.queue.show.show.name if c.queue.show else None},
+        "flashes": dict(c.flashes.counts),
+        "shows": sorted(c.shows), "show_load_errors": c.show_errors, "last_show_result": c.last_show_result,
+        "watchdog": c.watchdog.as_dict(),
+        "sets": len(c.sets),
         "last_update_success": c.last_update_success,
         "devices": None if devices is None else {
             "group": devices.group,

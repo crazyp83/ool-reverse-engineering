@@ -49,7 +49,7 @@ class OOLStartPairing(_DangerButton):
         c = self.coordinator
         permit = c.danger.permit(True)
         try:
-            res, bt_was_on = await c.client.async_scan(permit)
+            res, bt_was_on = await c.queue.exclusive(lambda: c.client.async_scan(permit))
         except OOLError as err:
             raise HomeAssistantError(str(err)) from err
         c.set_devices(res)
@@ -68,7 +68,7 @@ class OOLResetAllLights(_DangerButton):
         c = self.coordinator
         permit = c.danger.permit(True)
         try:
-            res = await c.client.async_reset_all(permit)
+            res = await c.queue.exclusive(lambda: c.client.async_reset_all(permit))
         except OOLError as err:
             raise HomeAssistantError(str(err)) from err
         finally:
@@ -92,7 +92,7 @@ class OOLScanAndBindAll(_DangerButton):
         c = self.coordinator
         permit = c.danger.permit(True)
         try:
-            raw = await c.client.async_scan_and_bind_all(permit)
+            raw = await c.queue.exclusive(lambda: c.client.async_scan_and_bind_all(permit))
         except OOLError as err:
             raise HomeAssistantError(str(err)) from err
         c.set_devices(raw["devices"])
