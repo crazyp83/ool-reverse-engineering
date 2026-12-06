@@ -1,0 +1,224 @@
+set_timer:
+  name: Set timer
+  description: Set the hub's daily on/off schedule. Any field you send is applied on top of the current timer; the hub always gets a full timer frame. Times are 24-hour local time. Leave this timer disabled if Home Assistant automations (sunset, 11 PM, presence) are driving the lights, or the two schedules will fight.
+  fields:
+    enable:
+      name: Enable
+      description: Whether the schedule is armed. Omit to leave the current setting.
+      selector:
+        boolean:
+    on_time:
+      name: On time
+      description: When the lights should turn on (HH:MM). Omit to leave the current time.
+      example: "16:00"
+      selector:
+        time:
+    off_time:
+      name: Off time
+      description: When the lights should turn off (HH:MM). Omit to leave the current time.
+      example: "12:00"
+      selector:
+        time:
+
+set_playlist:
+  name: Set playlist
+  description: Set the 12-slot playlist. Song numbers are 1-12 as shown in the Orchestra of Lights app (1 is the first song button). 0 is an empty slot. The list is written in order and padded with empty slots to 12. The default order is [2, 1, 3, 4, 6, 5].
+  fields:
+    songs:
+      name: Songs
+      required: true
+      example: [2, 1, 3, 4, 6, 5]
+      selector:
+        object:
+
+play_song:
+  name: Play song
+  description: Play a built-in song on the speaker. Song numbers are 1-12 as shown in the app, or you can use the song name. Playing a song may turn the lights on.
+  fields:
+    song:
+      name: Song
+      required: true
+      example: 2
+      selector:
+        select:
+          options:
+            - label: "1. Jingle Bells (Instrumental)"
+              value: "1"
+            - label: "2. Classic Christmas Medley"
+              value: "2"
+            - label: "3. Bell Carol"
+              value: "3"
+            - label: "4. Dance of the Sugar Plum Fairy"
+              value: "4"
+            - label: "5. Deck the Halls"
+              value: "5"
+            - label: "6. Religious Medley"
+              value: "6"
+            - label: "7. Jingle Bells (Vocal)"
+              value: "7"
+            - label: "8. Feliz Navidad"
+              value: "8"
+            - label: "9. Jolly Old St. Nicholas"
+              value: "9"
+            - label: "10. Magic Sleigh Ride"
+              value: "10"
+            - label: "11. Santa's Gonna Swing Tonight"
+              value: "11"
+            - label: "12. Have Yourself a Merry Little Christmas"
+              value: "12"
+
+refresh_devices:
+  name: Refresh paired devices
+  description: Read the hub's paired-device list now (read-only, a5 00 01). The "Paired devices" sensor is also refreshed every 10 minutes.
+
+start_pairing_scan:
+  name: Start pairing scan (danger zone)
+  description: Start an active RF scan for nearby unpaired lights and speakers (a5 ff), like the app's Scan button. If Bluetooth audio is on it is turned off first, as the app does. Requires the Danger zone unlocked switch and confirm true.
+  fields:
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+bind_device:
+  name: Pair a device (danger zone)
+  description: Pair one or more scanned devices to the hub (a5 01). The device key is the 12-character hex key from the Paired devices sensor attributes or the result of start_pairing_scan; it must be listed by the hub and not yet paired. Requires the Danger zone unlocked switch and confirm true.
+  fields:
+    device:
+      name: Device key(s)
+      description: 12-character hex device key, or a list of them.
+      required: true
+      example: "0200aabbccdd"
+      selector:
+        object:
+    group:
+      name: Group
+      description: Hub group id (0-65535). Leave empty to use the hub's current group, as the app does.
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+unbind_device:
+  name: Unpair a device (danger zone)
+  description: Remove one or more paired devices from the hub (a5 02). The device key must currently be paired. The device stops responding until it is paired again. Requires the Danger zone unlocked switch and confirm true.
+  fields:
+    device:
+      name: Device key(s)
+      description: 12-character hex device key, or a list of them.
+      required: true
+      example: "0200aabbccdd"
+      selector:
+        object:
+    group:
+      name: Group
+      description: Hub group id (0-65535). Leave empty to use the hub's current group.
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+reset_all_lights:
+  name: Reset all lights (danger zone)
+  description: Send the app's Reset All Lights command (a6 0c). Paired devices can be dropped on the RF side and may need to be paired again (use start_pairing_scan then bind_device, or the app). Requires the Danger zone unlocked switch and confirm true. Relocks the Danger zone afterwards.
+  fields:
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+set_hub_password:
+  name: Set hub password (danger zone)
+  description: Change the hub password (a0 02). On success the new key is saved in the integration's config entry. Forgetting it locks every client out. 6-10 printable characters. Requires the Danger zone unlocked switch and confirm true. Note that automations and scripts store the password in their configuration and traces, so call this from Developer tools.
+  fields:
+    new_password:
+      name: New password
+      description: 6-10 printable ASCII characters.
+      required: true
+      selector:
+        text:
+          type: password
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+wifi_join:
+  name: Join Wi-Fi (danger zone)
+  description: Tell the hub to join a Wi-Fi network (a1 01), as the app's Wi-Fi setup does. The password is never logged. The hub may disconnect while it switches network. Requires the Danger zone unlocked switch and confirm true.
+  fields:
+    ssid:
+      name: SSID
+      description: Network name (1-32 characters).
+      required: true
+      selector:
+        text:
+    password:
+      name: Password
+      description: Network password (up to 63 characters; empty for an open network).
+      selector:
+        text:
+          type: password
+    auth:
+      name: Auth mode
+      description: The hub's own auth-mode number from its Wi-Fi scan list. Default 3 (WPA2-PSK, inferred).
+      default: 3
+      selector:
+        number:
+          min: 0
+          max: 255
+          mode: box
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+scan_and_bind_all:
+  name: Scan and bind all (danger zone)
+  description: Active RF scan (a5 ff), then bind every unbound device the scan found, in the order the hub listed them (the app's OnScanClicked + OnBinAllClicked2 flow, also used after a reset). Bluetooth audio is turned off first if it is on, and is not turned back on (the app does the same). Already-paired devices are left alone. Requires the Danger zone unlocked switch and confirm true.
+  fields:
+    timeout:
+      name: Scan timeout
+      description: Seconds to wait for the scan to return a device list. Default 30, range 5-120.
+      default: 30
+      selector:
+        number:
+          min: 5
+          max: 120
+          unit_of_measurement: seconds
+          mode: box
+    confirm:
+      name: Confirm
+      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
+      required: true
+      default: false
+      selector:
+        boolean:

@@ -1,0 +1,171 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gemmy Orchestra of Lights hub",
+        "description": "Close the Orchestra of Lights phone app first: the hub accepts one client at a time.",
+        "data": {
+          "host": "Hub IP address",
+          "key": "Hub password (key)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the hub on port 8087 (is the phone app connected?)",
+      "invalid_auth": "The hub rejected the key"
+    },
+    "abort": {
+      "already_configured": "This hub is already configured"
+    }
+  },
+  "services": {
+    "set_timer": {
+      "name": "Set timer",
+      "description": "Set the hub's daily on/off schedule. Times are 24-hour local time. Any omitted field keeps its current value.",
+      "fields": {
+        "enable": {
+          "name": "Enable",
+          "description": "Whether the schedule is armed."
+        },
+        "on_time": {
+          "name": "On time",
+          "description": "When the lights should turn on (HH:MM)."
+        },
+        "off_time": {
+          "name": "Off time",
+          "description": "When the lights should turn off (HH:MM)."
+        }
+      }
+    },
+    "set_playlist": {
+      "name": "Set playlist",
+      "description": "Set the 12-slot playlist. Song numbers are 1-12 as shown in the app. 0 is an empty slot. The list is padded with empty slots to 12.",
+      "fields": {
+        "songs": {
+          "name": "Songs",
+          "description": "List of song numbers 1-12, or 0 for an empty slot."
+        }
+      }
+    },
+    "play_song": {
+      "name": "Play song",
+      "description": "Play a built-in song. Use a number 1-12 as shown in the app, or the song name. Playing a song may turn the lights on.",
+      "fields": {
+        "song": {
+          "name": "Song",
+          "description": "Song number 1-12, or the song name."
+        }
+      }
+    },
+    "refresh_devices": {
+      "name": "Refresh paired devices",
+      "description": "Read the hub's paired-device list now (read-only)."
+    },
+    "start_pairing_scan": {
+      "name": "Start pairing scan (danger zone)",
+      "description": "Active RF scan for nearby unpaired devices (a5 ff).",
+      "fields": {
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    },
+    "bind_device": {
+      "name": "Pair a device (danger zone)",
+      "description": "Pair scanned devices to the hub (a5 01).",
+      "fields": {
+        "device": {
+          "name": "Device key(s)",
+          "description": "12-character hex key or a list."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Hub group id; empty uses the hub's group."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    },
+    "unbind_device": {
+      "name": "Unpair a device (danger zone)",
+      "description": "Remove paired devices from the hub (a5 02).",
+      "fields": {
+        "device": {
+          "name": "Device key(s)",
+          "description": "12-character hex key or a list."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Hub group id; empty uses the hub's group."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    },
+    "reset_all_lights": {
+      "name": "Reset all lights (danger zone)",
+      "description": "Send Reset All Lights (a6 0c).",
+      "fields": {
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    },
+    "set_hub_password": {
+      "name": "Set hub password (danger zone)",
+      "description": "Change the hub password (a0 02) and store the new key.",
+      "fields": {
+        "new_password": {
+          "name": "New password",
+          "description": "6-10 printable ASCII characters."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    },
+    "wifi_join": {
+      "name": "Join Wi-Fi (danger zone)",
+      "description": "Tell the hub to join a Wi-Fi network (a1 01).",
+      "fields": {
+        "ssid": {
+          "name": "SSID",
+          "description": "Network name."
+        },
+        "password": {
+          "name": "Password",
+          "description": "Network password."
+        },
+        "auth": {
+          "name": "Auth mode",
+          "description": "Hub auth-mode number (default 3)."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    },
+    "scan_and_bind_all": {
+      "name": "Scan and bind all (danger zone)",
+      "description": "Scan, then bind every unbound device found, in list order. Bluetooth audio is turned off first if it is on, and is not turned back on.",
+      "fields": {
+        "timeout": {
+          "name": "Scan timeout",
+          "description": "Seconds to wait for the scan list (default 30)."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    }
+  }
+}
