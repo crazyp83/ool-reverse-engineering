@@ -1,0 +1,34 @@
+# Built-in Christmas morning countdown. Start it at 6:55 AM on December 25 (the example
+# automation does this). Warm white glimmer, then red and green, one colour a second from
+# 6:59:50, then Christmas LightShow with song 1 at 7:00 for three minutes, then restore.
+# Change the time by copying this file to <config>/ool_shows/ and editing the at_time values,
+# or use ool.run_countdown with any target.
+name: Christmas morning
+description: Run at 6:55 AM on Dec 25. Builds to 7:00, counts down from 6:59:50, then Christmas LightShow with song 1. Restores afterwards.
+max_duration: 900
+restore: true
+steps:
+  - power: true
+  - theme: Warm White
+    effect: Glimmer
+  - at_time: "06:57:00"
+    theme: Red & Green
+    effect: Glimmer
+  - at_time: "06:59:00"
+    theme: Red & Green
+    effect: Sparkle
+  - {at_time: "06:59:50", color: red, brightness: 20, label: "10"}
+  - {at_time: "06:59:51", color: green, brightness: 28, label: "9"}
+  - {at_time: "06:59:52", color: red, brightness: 36, label: "8"}
+  - {at_time: "06:59:53", color: green, brightness: 44, label: "7"}
+  - {at_time: "06:59:54", color: red, brightness: 52, label: "6"}
+  - {at_time: "06:59:55", color: green, brightness: 60, label: "5"}
+  - {at_time: "06:59:56", color: red, brightness: 70, label: "4"}
+  - {at_time: "06:59:57", color: green, brightness: 80, label: "3"}
+  - {at_time: "06:59:58", color: red, brightness: 90, label: "2"}
+  - {at_time: "06:59:59", color: white, brightness: 100, label: "1"}
+  - {at_time: "07:00:00", theme: Christmas LightShow, label: Merry Christmas}
+  - play_song: 1
+  - wait: 180
+  - pause: true
+  - wait: 1
