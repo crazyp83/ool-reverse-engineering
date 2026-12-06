@@ -22,7 +22,7 @@ set_timer:
 
 set_playlist:
   name: Set playlist
-  description: Set the 12-slot playlist. Song numbers are 1-12 as shown in the Orchestra of Lights app (1 is the first song button). 0 is an empty slot. The list is written in order and padded with empty slots to 12. The default order is [2, 1, 3, 4, 6, 5]. Songs 7-12 are rejected unless an Operation 2 speaker is paired, or Show all 12 songs is on.
+  description: Set the playlist. Song numbers are 1-12 as shown in the Orchestra of Lights app (1 is the first song button). 0 is an empty slot. The list is written in order and padded with empty slots. Hubs that qualify for the 12-slot frame (radio version 3 or higher and firmware after 5.7.2) get 12 slots; others get 6 and will reject a 7th occupied slot. The default order is [2, 1, 3, 4, 6, 5]. Songs 7-12 are also rejected unless an Operation 2 speaker is paired, or Show all 12 songs is on.
   fields:
     songs:
       name: Songs

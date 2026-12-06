@@ -21,8 +21,10 @@ class OOLEntity(CoordinatorEntity[OOLCoordinator]):
 
     @property
     def device_info(self) -> DeviceInfo:
+        info = self.coordinator.hub_info
+        model = info["generation"] if self.coordinator.client.version else "Orchestra of Lights Hub"
         return DeviceInfo(
             identifiers={(DOMAIN, self._host)}, name="Orchestra of Lights Hub",
-            manufacturer="Gemmy", model="Orchestra of Lights Hub",
+            manufacturer="Gemmy", model=model,
             sw_version=self.coordinator.client.version, configuration_url=None,
         )

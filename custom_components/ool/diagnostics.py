@@ -17,6 +17,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     return {
         "entry": async_redact_data({"data": dict(entry.data), "title": entry.title, "unique_id": entry.unique_id}, TO_REDACT),
         "firmware": c.client.version,
+        "radio_version": c.client.radio_version,
+        "hub": c.hub_info,
         "state": None if st is None else {
             "on": st.on, "theme": st.theme, "effect": st.effect, "brightness": st.brightness,
             "play_status": st.play_status, "volume": st.volume, "bt_on": st.bt_on,
