@@ -86,12 +86,12 @@ These names are what the official app's pickers use, and what the integration sh
 
 **Built-in songs** (app numbers 1–12):
 
-1. Jingle Bells (Instrumental)
-2. Classic Christmas Medley
-3. Bell Carol
-4. Dance of the Sugar Plum Fairy
-5. Deck the Halls
-6. Religious Medley
+1. Jingle Bells (Instrumental) — confirmed by ear
+2. Classic Christmas Medley — confirmed; opens with Joy to the World
+3. Bell Carol — confirmed; this is Carol of the Bells
+4. Dance of the Sugar Plum Fairy — confirmed by ear
+5. Deck the Halls — confirmed by ear
+6. Religious Medley — confirmed; opens with Away in a Manger
 7. Jingle Bells (Vocal)
 8. Feliz Navidad
 9. Jolly Old St. Nicholas
@@ -99,7 +99,7 @@ These names are what the official app's pickers use, and what the integration sh
 11. Santa's Gonna Swing Tonight
 12. Have Yourself a Merry Little Christmas
 
-Songs 7–12 need an Operation 2 speaker, as noted above. Playing a built-in song can turn the lights on; pausing the music does not turn them off. The hub has a resume frame but no stop frame (the app's stop is pause).
+Songs 7–12 need an Operation 2 speaker. On a first-generation Lightshow Box they are completely silent, even though the hub accepts the command. The official app hides them unless an Operation 2 speaker is paired, and the Home Assistant integration does the same (there is a **Show all 12 songs** option if you want them listed anyway). Playing a built-in song can turn the lights on; pausing the music does not turn them off. The hub has a resume frame but no stop frame (the app's stop is pause); resume after pause was confirmed by ear.
 
 ## Bluetooth: your own audio
 

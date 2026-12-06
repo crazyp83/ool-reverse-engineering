@@ -31,7 +31,7 @@ Recommended order: UART backup, logic analyzer on SPI, then a listen-only sniffe
 
 `firmware/ool_rf_sniffer/ool_rf_sniffer.ino` is an **untested draft**. It cycles channels 20 / 43 / 65, listens for 10-byte payloads, auto-ack off, CRC disabled (try CRC-8/16 if the air is silent), and prints known opcodes.
 
-Set `HUB_ADDR` to **your** 2-byte group id from the TCP device list. The sketch ships with example bytes `12 34` only to show the format. Transmit helpers are wrapped in `#if 0` — do not enable them until sniffed packets match [hardware.md](hardware.md).
+Set `HUB_ADDR` to **your** 2-byte group id from the TCP device list. The sketch ships with the clearly fake example bytes `12 34` only to show the format. Transmit helpers are wrapped in `#if 0` — do not enable them until sniffed packets match [hardware.md](hardware.md).
 
 ## Spare radio module
 

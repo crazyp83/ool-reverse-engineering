@@ -5,8 +5,7 @@
 - Capture the 2.4 GHz show link (data rate, CRC, address width, bind and beat packets). Parked; see [radio-plan.md](radio-plan.md).
 - Per-outlet control of the Lightshow Box would need an RF capture; the box has separate channels but no known per-outlet command. See [hardware.md](hardware.md).
 - Confirm the hub's P1 header pinout with a continuity check.
-- Have someone who can hear the speaker confirm by ear that `aa 00 00 01 03` resumes mid-track (app source, hub status, and the community project all say so).
-- Map song ids 0–11 to song names by ear (the hub cannot tell us), and see what a first-generation speaker does with ids 6–11.
+- Map songs 7–12 by ear on an Operation 2 speaker (ids 0–5 and gen-1 silence on 6–11 are already confirmed).
 - Power-outage behavior, the reconnect-burst lock-up threshold, and Wi-Fi mode (need physical access to the hub; see the findings log).
 - End-of-track playlist advance was not observed in short captures.
 - Purpose of `a6 08` (iOS sends it on connect; one live test showed no reply and no change; always blocked here).
@@ -48,6 +47,6 @@ Before you flip the repo to public, walk through:
 
 - No hub password, password hex, Home Assistant tokens, HomeKit setup codes, or Wi-Fi passwords.
 - No packet captures or firmware `.bin` / app source.
-- LAN IPs, MACs, and personal infrastructure names should already be placeholders. Group id `12 34` appears only as a documented **example**.
+- LAN IPs, MACs, and personal infrastructure names should already be placeholders. Group id examples use the clearly fake value `12 34`.
 - Brand icons are original and not Gemmy's logo.
 - This disclaimer and the licenses are still present.

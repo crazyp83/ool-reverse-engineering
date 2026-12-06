@@ -2,7 +2,7 @@
 
 All of this uses opcode **`a5`** on the local TCP port, except Reset All Lights, which is **`a6 0c`**. Bind, unbind, scan, and reset can change which devices respond. The read-only list fetch is the exception.
 
-Device key suffixes are unique to a hub. Do not publish them. Examples below use obviously fake keys such as `0200aabbccdd`. Group ids are a big-endian u16 unique to each hub; **`12 34` is an example of the format**, not a value to copy.
+Device key suffixes are unique to a hub. Do not publish them. Examples below use obviously fake keys such as `0200aabbccdd`. Group ids are a big-endian u16 unique to each hub; **`12 34` is a clearly fake example of the format**, not a value to copy.
 
 ## Requests
 
