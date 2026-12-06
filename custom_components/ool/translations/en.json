@@ -359,7 +359,7 @@
           "auto_holiday": "Off by default. When on, show steps that say holiday_theme, and Apply theme with no theme, use today's holiday from the built-in calendar (Holiday theme sensor).",
           "quiet_hours_start": "Optional. From this time, starting music (play or resume) is refused, including songs inside shows. Pause still works.",
           "quiet_hours_end": "When quiet hours end. Set both or neither; the window can cross midnight.",
-          "homekit_sync_bridge": "Optional. The name of a HomeKit Bridge set up in the UI (for example Orchestra of Lights). Its include list is kept equal to every entity of this integration plus scripts and scenes named OOL or with ids starting ool_, except the danger-zone switch. The bridge reloads by itself and stays paired. Empty turns it off. For a bridge set up in YAML use include_entity_globs instead."
+          "homekit_sync_bridge": "Optional. The name of a HomeKit Bridge set up in the UI (for example Orchestra of Lights). Its include list is kept equal to the everyday controls (the light, speaker, Music mode, Bluetooth audio, the hub timer, and Sync other lights to music) plus scripts and scenes named OOL or with ids starting ool_. Playlist slots, Effect style, Show, buttons and sensors are left off. The bridge reloads by itself and stays paired. Empty turns it off. For a bridge set up in YAML use include_entity_globs instead."
         }
       },
       "bridge": {
