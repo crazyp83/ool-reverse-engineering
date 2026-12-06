@@ -14,6 +14,7 @@ Rules that every hub write follows (they come from what the real hub tolerates):
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as _dt
 import json
 import logging
@@ -193,6 +194,11 @@ def restore_bodies(snap: Snapshot, current, current_mode: str, *, music: bool = 
         (snap.mode == MODE_COLOR and tuple(current.rgb_scaled) == tuple(snap.rgb_scaled)
          and current.brightness == snap.brightness))
     if not same_look:
+        if (snap.mode == MODE_THEME and current is not None and snap.rgb_scaled is not None
+                and (tuple(current.rgb_scaled) != tuple(snap.rgb_scaled) or current.brightness != snap.brightness)):
+            # A colour frame sent while a theme ran also replaced the hub's stored colour and brightness.
+            # Put those back first (a brief flash of the old colour), then the theme on top.
+            out.append(p.body_color_raw(snap.rgb_scaled, snap.brightness))
         out.append(mode_body(snap))
         if snap.on:
             pass               # theme/colour frames power the lights on by themselves
@@ -288,6 +294,20 @@ class HubQueue:
         self._gate = asyncio.Lock()       # held sessions and commands queue behind each other here
         self.show: "ShowRun | None" = None
         self.stats = {"commands": 0, "held_sessions": 0, "frames": 0, "show_runs": 0, "flashes": 0}
+        self.waiting = 0                  # callers queued behind the gate (a bridge session yields to them)
+        self.holiday_look: Callable[[], tuple[int, int]] | None = None   # theme/effect for holiday_theme steps
+
+    @contextlib.asynccontextmanager
+    async def _gated(self):
+        self.waiting += 1
+        try:
+            await self._gate.acquire()
+        finally:
+            self.waiting -= 1
+        try:
+            yield
+        finally:
+            self._gate.release()
 
     def track(self, body: bytes) -> None:
         m = mode_of(body)
@@ -303,7 +323,7 @@ class HubQueue:
         """A normal command. A running show is stopped first (without restore: the caller takes over)."""
         if stop_show and self.show is not None:
             await self.stop_show(restore=False, reason="manual_command")
-        async with self._gate:
+        async with self._gated():
             st = await self.client.async_command(bodies, attempts=attempts, permit=permit)
             for b in bodies:
                 self.track(b)
@@ -312,18 +332,18 @@ class HubQueue:
         return st
 
     async def poll(self, attempts: int = 2):
-        async with self._gate:
+        async with self._gated():
             return await self.client.async_get_state(attempts)
 
     async def exclusive(self, coro_fn):
         """Run coro_fn() (a client call that opens its own session, e.g. pairing) behind the gate."""
         if self.show is not None:
             await self.stop_show(restore=True, reason="exclusive_operation")
-        async with self._gate:
+        async with self._gated():
             return await coro_fn()
 
     async def hold(self, owner: str, op: Callable[[Held], Awaitable[Any]]):
-        async with self._gate:
+        async with self._gated():
             self.owner = owner
             self.stats["held_sessions"] += 1
             try:
@@ -490,7 +510,8 @@ class FlashManager:
 
 
 # ------------------------------------------------------------------ shows
-ACTIONS = ("power", "theme", "color", "brightness", "play_song", "pause", "resume", "volume", "music_mode", "wait")
+ACTIONS = ("power", "theme", "color", "brightness", "play_song", "pause", "resume", "volume", "music_mode", "wait",
+           "holiday_theme")
 TIMING = ("at", "at_time", "delay")
 
 
@@ -598,7 +619,7 @@ def parse_step(raw: dict, i: int) -> Step:
             st.value = int(_num(v, "brightness", 1, 100))
         elif a == "play_song":
             st.value = song_id(v)
-        elif a in ("pause", "resume"):
+        elif a in ("pause", "resume", "holiday_theme"):
             if v is not True:
                 raise ShowError(f"{a} must be true")
             st.value = True
@@ -816,6 +837,9 @@ class ShowRun:
                     body = p.body_music_volume(st.value)
                 elif a == "music_mode":
                     body = p.body_music_mode(st.value)
+                elif a == "holiday_theme":
+                    look = self.queue.holiday_look() if self.queue.holiday_look else (0, 4)
+                    body = p.body_theme(*look)
                 await h.send(body)
                 self.frame_times.append(loop_clock() - t0)
             if stopped:
