@@ -7,16 +7,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import OOLEntity
+from . import extras as ex
 from . import protocol as p
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     c = entry.runtime_data
     sets = [OOLSetSwitch(c, name, target) for name, target in c.sets.items()]
-    async_add_entities([OOLTimerSwitch(c), OOLBluetoothSwitch(c), OOLDangerZoneSwitch(c)] + sets)
+    async_add_entities([OOLTimerSwitch(c), OOLBluetoothSwitch(c), OOLDangerZoneSwitch(c), OOLMusicSyncSwitch(c)] + sets)
 
 
 class OOLTimerSwitch(OOLEntity, SwitchEntity):
@@ -141,3 +143,47 @@ class OOLSetSwitch(OOLEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": self._target}, blocking=True)
+
+
+class OOLMusicSyncSwitch(OOLEntity, SwitchEntity, RestoreEntity):
+    """Pulse the Hue / WLED lights from the options at the playing song's (estimated) tempo. Off by default."""
+
+    _attr_name = "Sync other lights to music"
+    _attr_icon = "mdi:music-circle-outline"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "music_sync")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None and last.state == "on":
+            await self._set(True)
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.music_sync.enabled
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        ms = self.coordinator.music_sync
+        return {"lights": len(ms.hue) + len(ms.wled), "pulsing": ms.running, "song_bpm_estimated":
+                None if ms.song is None else ex.SONG_BPM_ESTIMATED.get(ms.song),
+                "updates_sent": ms.calls, "last_error": ms.last_error,
+                "note": "Tempo-matched from an estimated BPM table, not beat-locked. Does nothing with no lights set."}
+
+    async def _set(self, on: bool) -> None:
+        await self.coordinator.music_sync.set_enabled(on)
+        self.coordinator._sync_key = None
+        self.coordinator._sync_listener()
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)

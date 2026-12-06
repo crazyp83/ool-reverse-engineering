@@ -18,6 +18,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_HOMEKIT_SYNC,
     CONF_KEY, CONF_SHOW_ALL_SONGS, DANGER_UNLOCK_SECONDS, DEFAULT_PORT, DEVICE_REFRESH_MINUTES, DOMAIN, PASSWORD_MAX_LEN,
     PASSWORD_MIN_LEN, PLAY_STATUS, SCAN_INTERVAL_SECONDS, SERVICE_BIND_DEVICE, SERVICE_REFRESH_DEVICES,
     SERVICE_RESET_ALL_LIGHTS, SERVICE_SET_HUB_PASSWORD, SERVICE_START_PAIRING_SCAN, SERVICE_UNBIND_DEVICE,
@@ -25,11 +26,17 @@ from .const import (
     CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_COOLDOWN, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS,
     DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS, SERVICE_FLASH, SERVICE_LIST_SHOWS, SERVICE_RUN_SHOW,
     SERVICE_STOP_SHOW, SHOWS_DIR, WATCHDOG_OFF_SECONDS,
+    CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
+    CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
+    CONF_QUIET_END, CONF_QUIET_START, CONF_TEAM_COLORS, CONF_WLED_LIGHTS, SERVICE_APPLY_THEME,
+    SERVICE_RUN_COUNTDOWN,
     audio_devices, op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
     DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
     body_playlist, classify_hub)
 from . import engine as eng
+from . import extras as ex
+from . import homekit_sync as hks
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.MEDIA_PLAYER, Platform.SENSOR, Platform.SWITCH, Platform.TIME]
@@ -143,6 +150,96 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         except eng.ShowError as err:
             _LOGGER.warning("OOL sets option ignored: %s", err)
 
+        # 0.5.0: other lights, holidays, quiet hours, music sync, xLights/FPP bridge
+        self.hue_lights: list[str] = list(opts.get(CONF_HUE_LIGHTS) or [])
+        self.wled_lights: list[str] = list(opts.get(CONF_WLED_LIGHTS) or [])
+        try:
+            self.team_colors = ex.parse_team_colors(opts.get(CONF_TEAM_COLORS))
+        except eng.ShowError as err:
+            _LOGGER.warning("OOL team colours ignored: %s", err)
+            self.team_colors = list(ex.DEFAULT_TEAM_COLORS)
+        self.auto_holiday = bool(opts.get(CONF_AUTO_HOLIDAY, False))
+        try:
+            self.quiet_start = ex.parse_hhmm(opts.get(CONF_QUIET_START))
+            self.quiet_end = ex.parse_hhmm(opts.get(CONF_QUIET_END))
+        except eng.ShowError:
+            self.quiet_start = self.quiet_end = None
+        self.queue.holiday_look = self.holiday_look
+        self.music_sync = ex.MusicSync(self._call_light, self.hue_lights, self.wled_lights,
+                                       snapshot=self._snapshot_lights, restore=self._restore_lights)
+        self._sync_key: tuple | None = None
+        self.bridge: ex.Bridge | None = None
+        self._bridge_transport = None
+        self.bridge_error: str | None = None
+
+    # ---- 0.5.0 helpers
+    def today_holiday(self) -> str | None:
+        return ex.holiday_for(dt_util.now().date())
+
+    def holiday_look(self) -> tuple[int, int]:
+        """Theme for `holiday_theme` show steps: today's holiday when Auto holiday is on, else Christmas LightShow."""
+        key = self.today_holiday() if self.auto_holiday else None
+        t = ex.THEMES.get(key) if key else None
+        if t is not None and t.ool[0] == "theme":
+            return eng.theme_effect(t.ool[1], t.ool[2])
+        return (0, 4)
+
+    def quiet_now(self) -> bool:
+        return ex.in_window(dt_util.now().time(), self.quiet_start, self.quiet_end)
+
+    def _quiet_message(self) -> str:
+        return (f"Quiet hours ({self.quiet_start.strftime('%H:%M')}-{self.quiet_end.strftime('%H:%M')}): "
+                "music is not started now. Change Quiet hours in the integration options.")
+
+    async def _call_light(self, domain: str, service: str, data: dict) -> None:
+        await self.hass.services.async_call(domain, service, data, blocking=False)
+
+    async def _snapshot_lights(self, entities: list[str]) -> None:
+        if self.hass.services.has_service("scene", "create"):
+            await self.hass.services.async_call(
+                "scene", "create", {"scene_id": "ool_music_sync_restore", "snapshot_entities": entities}, blocking=True)
+
+    async def _restore_lights(self) -> None:
+        if self.hass.states.get("scene.ool_music_sync_restore") is not None:
+            await self.hass.services.async_call(
+                "scene", "turn_on", {"entity_id": "scene.ool_music_sync_restore"}, blocking=True)
+
+    @callback
+    def _sync_listener(self) -> None:
+        st = self.data
+        if st is None:
+            return
+        key = (st.play_status in (1, 3), st.play_index, self.music_sync.enabled)
+        if key != self._sync_key:
+            self._sync_key = key
+            self.hass.async_create_task(self.music_sync.update(key[0], st.play_index))
+
+    async def async_start_bridge(self) -> None:
+        o = self.config_entry.options
+        if not o.get(CONF_BRIDGE_ENABLED):
+            return
+        proto = o.get(CONF_BRIDGE_PROTOCOL, "ddp")
+        cfg = ex.BridgeConfig(
+            protocol=proto, port=int(o.get(CONF_BRIDGE_PORT) or (ex.E131_PORT if proto == "e131" else ex.DDP_PORT)),
+            universe=int(o.get(CONF_BRIDGE_UNIVERSE, 1)), start_channel=int(o.get(CONF_BRIDGE_START, 1)),
+            power_channel=int(o.get(CONF_BRIDGE_POWER, 0)), theme_channel=int(o.get(CONF_BRIDGE_THEME, 0)),
+            restore=bool(o.get(CONF_BRIDGE_RESTORE, True)))
+        self.bridge = ex.Bridge(self.queue, cfg)
+        try:
+            self._bridge_transport = await ex.start_listener(self.bridge)
+            _LOGGER.info("OOL %s bridge listening on UDP %s", proto.upper(), cfg.port)
+        except OSError as err:
+            self.bridge_error = f"cannot listen on UDP {cfg.port}: {err}"
+            _LOGGER.warning("OOL bridge: %s", self.bridge_error)
+
+    async def async_stop_extras(self) -> None:
+        if self._bridge_transport is not None:
+            self._bridge_transport.close()
+            self._bridge_transport = None
+        if self.bridge is not None:
+            await self.bridge.close()
+        await self.music_sync.set_enabled(False)
+
     def _power_switch_fn(self, entity_id: str):
         async def _switch(on: bool) -> None:
             await self.hass.services.async_call(
@@ -174,6 +271,8 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         return shows
 
     def song_playable(self, sid: int) -> tuple[bool, str | None]:
+        if self.quiet_now():
+            return False, self._quiet_message()
         try:
             self.require_playable_song(sid)
         except ServiceValidationError as err:
@@ -335,6 +434,8 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         Goes through the shared HubQueue (one session at a time; the client enforces the
         session gaps and retries if the hub is busy). A running show is stopped first.
         """
+        if self.quiet_now() and any(ex.is_music_start(b) for b in bodies):
+            raise ServiceValidationError(self._quiet_message())
         try:
             await self.queue.command(bodies)   # stops a running show first; publishes state via _on_queue_state
         except OOLError as err:
@@ -357,11 +458,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, _refresh_devices, timedelta(minutes=DEVICE_REFRESH_MINUTES)))
     entry.async_on_unload(coordinator.danger.lock)
     await coordinator.async_load_shows()
+    entry.async_on_unload(coordinator.async_add_listener(coordinator._sync_listener))
+    await coordinator.async_start_bridge()
+    entry.async_on_unload(coordinator.async_stop_extras)   # HA awaits the returned coroutine
 
     async def _stop_show_on_unload() -> None:
         await coordinator.queue.stop_show(restore=True, reason="unload")
-    entry.async_on_unload(lambda: hass.async_create_task(_stop_show_on_unload()))
-    reload_keys = (CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS, CONF_WATCHDOG_COOLDOWN)
+    entry.async_on_unload(_stop_show_on_unload)
+    reload_keys = (CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS, CONF_WATCHDOG_COOLDOWN,
+                   CONF_HUE_LIGHTS, CONF_WLED_LIGHTS, CONF_TEAM_COLORS, CONF_AUTO_HOLIDAY, CONF_QUIET_START,
+                   CONF_QUIET_END, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PROTOCOL, CONF_BRIDGE_PORT, CONF_BRIDGE_UNIVERSE,
+                   CONF_BRIDGE_START, CONF_BRIDGE_POWER, CONF_BRIDGE_THEME, CONF_BRIDGE_RESTORE)
     loaded_opts = {k: entry.options.get(k) for k in reload_keys}
 
     async def _options_updated(hass: HomeAssistant, updated: ConfigEntry) -> None:
@@ -372,11 +479,68 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             return
         if coord is not None:
             coord.async_update_listeners()
+            if updated.options.get(CONF_HOMEKIT_SYNC) != loaded_opts.get("_hk"):
+                loaded_opts["_hk"] = updated.options.get(CONF_HOMEKIT_SYNC)
+                coord.homekit_sync_soon(2)
 
+    loaded_opts["_hk"] = entry.options.get(CONF_HOMEKIT_SYNC)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _setup_homekit_sync(hass, entry, coordinator)
     async_register_services(hass)
     return True
+
+
+def _setup_homekit_sync(hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:
+    """Option "Keep HomeKit bridge in sync": rewrite a UI HomeKit Bridge's include list on start-up and
+    whenever entities change (debounced 15 s). Off when the option is empty."""
+    from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
+    from homeassistant.helpers.start import async_at_started
+
+    pending: dict = {"cancel": None}
+    coordinator.homekit_sync_status = None
+
+    async def _run(_now=None) -> None:
+        pending["cancel"] = None
+        name = (entry.options.get(CONF_HOMEKIT_SYNC) or "").strip()
+        if not name:
+            coordinator.homekit_sync_status = None
+            return
+        try:
+            st = await hks.async_sync(hass, entry.entry_id, name)
+        except Exception as err:  # noqa: BLE001 - never break the integration over HomeKit
+            st = {"bridge": name, "changed": False, "error": str(err)}
+        if st.get("error"):
+            _LOGGER.warning("OOL HomeKit sync: %s", st["error"])
+        coordinator.homekit_sync_status = st
+
+    @callback
+    def soon(delay: float = 15) -> None:
+        if pending["cancel"]:
+            pending["cancel"]()
+        pending["cancel"] = async_call_later(hass, delay, _run)
+
+    @callback
+    def _registry_changed(event) -> None:
+        # any entity added, removed or renamed may change the list; the sync is a no-op when nothing differs
+        d = event.data
+        if d.get("action") in ("create", "remove") or (d.get("action") == "update" and (
+                "entity_id" in (d.get("changes") or {}) or "name" in (d.get("changes") or {}))):
+            soon()
+
+    @callback
+    def _started(_hass) -> None:
+        soon(10)
+
+    coordinator.homekit_sync_soon = soon
+    entry.async_on_unload(hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, _registry_changed))
+    entry.async_on_unload(async_at_started(hass, _started))
+
+    @callback
+    def _cancel() -> None:
+        if pending["cancel"]:
+            pending["cancel"]()
+    entry.async_on_unload(_cancel)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -709,6 +873,65 @@ async def _async_list_shows(call: ServiceCall) -> dict:
             "shows_folder": c.hass.config.path(SHOWS_DIR)}
 
 
+# ---------------------------------------------------------------- 0.5.0: themes and countdowns
+async def _async_apply_theme(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    d = call.data
+    name = d.get("theme") or "today"
+    try:
+        if str(name).strip().lower() in ("today", "auto", "holiday"):
+            key = c.today_holiday()
+            if key is None:
+                raise eng.ShowError("no holiday theme today; name a theme instead")
+        else:
+            key = ex.theme_key(name)
+        t = ex.theme_def(key, c.team_colors)
+    except eng.ShowError as err:
+        raise _show_error(err) from err
+    out: dict = {"theme": t.name, "key": key, "ool": None, "other_lights": 0}
+    if d.get("include_ool", True):
+        await c.async_send([ex.ool_body(t)])
+        out["ool"] = list(t.ool)
+    if d.get("include_other_lights", True) and (c.hue_lights or c.wled_lights):
+        effects = {e: (call.hass.states.get(e).attributes.get("effect_list") or [])
+                   for e in c.wled_lights if call.hass.states.get(e) is not None}
+        plan = ex.plan_apply(t, c.hue_lights, c.wled_lights, effects,
+                             brightness=round(int(d.get("brightness", 80)) * 255 / 100))
+        for domain, service, data in plan:
+            await call.hass.services.async_call(domain, service, data, blocking=False)
+        out["other_lights"] = len(plan)
+    return out
+
+
+async def _async_run_countdown(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    d = call.data
+    target = d["target"]
+    if isinstance(target, str):
+        target = dt_util.parse_datetime(target)
+        if target is None:
+            raise ServiceValidationError("target must be a date and time, for example 2026-12-25 07:00:00")
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=dt_util.get_default_time_zone())
+    try:
+        start = ex.look_step(d.get("theme"), d.get("effect"), d.get("color"))
+        final = ex.look_step(d.get("final_theme", "Colour Frenzy"), d.get("final_effect"), d.get("final_color"))
+        song = d.get("song")
+        show_dict = ex.build_countdown(target, dt_util.now(), start=start, final=final,
+                                       song=int(song) if song else None, hold=float(d.get("hold_seconds", 60)),
+                                       name=d.get("name") or "Countdown")
+        show = eng.parse_show(show_dict, source="countdown")
+        ok, reason = eng.check_playable(show, c.song_playable)
+        if not ok:
+            raise eng.ShowError(f"countdown cannot play: {reason}")
+        if c.queue.show is not None:
+            await c.queue.stop_show(restore=True, reason="replaced")
+        c.start_show(show)
+    except eng.ShowError as err:
+        raise _show_error(err) from err
+    return {"started": show.name, "target": target.isoformat(), "steps": len(show.steps)}
+
+
 _CONFIRM = {vol.Optional("confirm", default=False): cv.boolean}
 _SERVICES = {
     SERVICE_FLASH: (_async_flash, vol.Schema({
@@ -730,6 +953,24 @@ _SERVICES = {
     SERVICE_STOP_SHOW: (_async_stop_show, vol.Schema({vol.Optional("restore", default=True): cv.boolean}),
         SupportsResponse.OPTIONAL),
     SERVICE_LIST_SHOWS: (_async_list_shows, vol.Schema({}), SupportsResponse.ONLY),
+    SERVICE_APPLY_THEME: (_async_apply_theme, vol.Schema({
+        vol.Optional("theme"): cv.string,
+        vol.Optional("include_ool", default=True): cv.boolean,
+        vol.Optional("include_other_lights", default=True): cv.boolean,
+        vol.Optional("brightness", default=80): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+    }), SupportsResponse.OPTIONAL),
+    SERVICE_RUN_COUNTDOWN: (_async_run_countdown, vol.Schema({
+        vol.Required("target"): vol.Any(cv.datetime, cv.string),
+        vol.Optional("name"): cv.string,
+        vol.Optional("theme"): vol.Any(cv.positive_int, cv.string),
+        vol.Optional("effect"): vol.Any(cv.positive_int, cv.string),
+        vol.Optional("color"): vol.Any(cv.string, [vol.All(vol.Coerce(int), vol.Range(min=0, max=255))]),
+        vol.Optional("final_theme", default="Colour Frenzy"): vol.Any(cv.positive_int, cv.string),
+        vol.Optional("final_effect"): vol.Any(cv.positive_int, cv.string),
+        vol.Optional("final_color"): vol.Any(cv.string, [vol.All(vol.Coerce(int), vol.Range(min=0, max=255))]),
+        vol.Optional("song"): vol.All(vol.Coerce(int), vol.Range(min=1, max=12)),
+        vol.Optional("hold_seconds", default=60): vol.All(vol.Coerce(float), vol.Range(min=5, max=1800)),
+    }), SupportsResponse.OPTIONAL),
     SERVICE_SET_TIMER: (_async_set_timer, vol.Schema({
         vol.Optional("enable"): cv.boolean, vol.Optional("on_time"): cv.string, vol.Optional("off_time"): cv.string}),
         SupportsResponse.NONE),

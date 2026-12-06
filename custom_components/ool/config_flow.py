@@ -7,12 +7,19 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.selector import (
     EntitySelector, EntitySelectorConfig, NumberSelector, NumberSelectorConfig, NumberSelectorMode,
-    TextSelector, TextSelectorConfig, TextSelectorType)
+    SelectSelector, SelectSelectorConfig, SelectSelectorMode, TextSelector, TextSelectorConfig, TextSelectorType,
+    TimeSelector)
 
 from .const import (
     CONF_HUB_POWER_SWITCH, CONF_KEY, CONF_SETS, CONF_SHOW_ALL_SONGS, CONF_WATCHDOG_COOLDOWN, CONF_WATCHDOG_ENABLED,
     CONF_WATCHDOG_POLLS, DEFAULT_PORT, DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS, DOMAIN)
+from .const import (
+    CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
+    CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
+    CONF_HOMEKIT_SYNC, CONF_QUIET_END, CONF_QUIET_START, CONF_TEAM_COLORS, CONF_WLED_LIGHTS)
 from .engine import ShowError, parse_set_map
+from .extras import parse_hhmm, parse_team_colors
+from .homekit_sync import find_bridge
 from .protocol import OOLAuthError, OOLClient, OOLConnectionError
 
 
@@ -64,7 +71,8 @@ class OOLOptionsFlow(OptionsFlow):
             if not errors:
                 data[CONF_WATCHDOG_POLLS] = int(data.get(CONF_WATCHDOG_POLLS, DEFAULT_WATCHDOG_POLLS))
                 data[CONF_WATCHDOG_COOLDOWN] = int(data.get(CONF_WATCHDOG_COOLDOWN, DEFAULT_WATCHDOG_COOLDOWN_MINUTES))
-                return self.async_create_entry(title="", data=data)
+                self._data = {**self.config_entry.options, **data}
+                return await self.async_step_lights()
             opts.update(user_input)
         power = opts.get(CONF_HUB_POWER_SWITCH)
         power_key = vol.Optional(CONF_HUB_POWER_SWITCH, description={"suggested_value": power}) if power \
@@ -84,5 +92,86 @@ class OOLOptionsFlow(OptionsFlow):
                                                         unit_of_measurement="min")),
                 vol.Optional(CONF_SETS, default=opts.get(CONF_SETS, "")):
                     TextSelector(TextSelectorConfig(multiline=True)),
+            }),
+        )
+
+    async def async_step_lights(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Other lights (Hue / WLED), team colours, auto holiday and quiet hours."""
+        errors: dict[str, str] = {}
+        opts = dict(self._data)
+        if user_input is not None:
+            data = dict(user_input)
+            try:
+                parse_team_colors(data.get(CONF_TEAM_COLORS))
+            except ShowError:
+                errors[CONF_TEAM_COLORS] = "bad_team_colors"
+            try:
+                qs, qe = parse_hhmm(data.get(CONF_QUIET_START)), parse_hhmm(data.get(CONF_QUIET_END))
+                if (qs is None) != (qe is None):
+                    errors[CONF_QUIET_END] = "quiet_needs_both"
+            except ShowError:
+                errors[CONF_QUIET_START] = "bad_time"
+            hk = (data.get(CONF_HOMEKIT_SYNC) or "").strip()
+            data[CONF_HOMEKIT_SYNC] = hk
+            if hk:
+                bridge = find_bridge(self.hass.config_entries.async_entries("homekit"), hk)
+                if bridge is None:
+                    errors[CONF_HOMEKIT_SYNC] = "homekit_not_found"
+                elif bridge.source == "import":
+                    errors[CONF_HOMEKIT_SYNC] = "homekit_yaml"
+            if not errors:
+                for k in (CONF_QUIET_START, CONF_QUIET_END):
+                    if not data.get(k):
+                        self._data.pop(k, None)
+                        data.pop(k, None)
+                self._data.update(data)
+                return await self.async_step_bridge()
+            opts.update(user_input)
+
+        def opt(key):
+            v = opts.get(key)
+            return vol.Optional(key, description={"suggested_value": v}) if v else vol.Optional(key)
+        return self.async_show_form(
+            step_id="lights", errors=errors,
+            data_schema=vol.Schema({
+                vol.Optional(CONF_HUE_LIGHTS, default=list(opts.get(CONF_HUE_LIGHTS) or [])):
+                    EntitySelector(EntitySelectorConfig(domain="light", multiple=True)),
+                vol.Optional(CONF_WLED_LIGHTS, default=list(opts.get(CONF_WLED_LIGHTS) or [])):
+                    EntitySelector(EntitySelectorConfig(domain="light", multiple=True)),
+                vol.Optional(CONF_TEAM_COLORS, default=opts.get(CONF_TEAM_COLORS, "")): TextSelector(),
+                vol.Required(CONF_AUTO_HOLIDAY, default=bool(opts.get(CONF_AUTO_HOLIDAY, False))): bool,
+                opt(CONF_QUIET_START): TimeSelector(),
+                opt(CONF_QUIET_END): TimeSelector(),
+                vol.Optional(CONF_HOMEKIT_SYNC, default=opts.get(CONF_HOMEKIT_SYNC, "")): TextSelector(),
+            }),
+        )
+
+    async def async_step_bridge(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """xLights / FPP bridge (DDP or E1.31), off by default."""
+        opts = dict(self._data)
+        if user_input is not None:
+            data = dict(user_input)
+            for k in (CONF_BRIDGE_PORT, CONF_BRIDGE_UNIVERSE, CONF_BRIDGE_START, CONF_BRIDGE_POWER, CONF_BRIDGE_THEME):
+                data[k] = int(data.get(k) or 0)
+            if not data[CONF_BRIDGE_PORT]:
+                data[CONF_BRIDGE_PORT] = 5568 if data.get(CONF_BRIDGE_PROTOCOL) == "e131" else 4048
+            self._data.update(data)
+            return self.async_create_entry(title="", data=self._data)
+
+        def num(key, default, lo, hi):
+            return vol.Required(key, default=int(opts.get(key, default))), \
+                NumberSelector(NumberSelectorConfig(min=lo, max=hi, step=1, mode=NumberSelectorMode.BOX))
+        fields = dict([
+            num(CONF_BRIDGE_PORT, 4048, 1024, 65535), num(CONF_BRIDGE_UNIVERSE, 1, 1, 63999),
+            num(CONF_BRIDGE_START, 1, 1, 510), num(CONF_BRIDGE_POWER, 0, 0, 512), num(CONF_BRIDGE_THEME, 0, 0, 512)])
+        return self.async_show_form(
+            step_id="bridge",
+            data_schema=vol.Schema({
+                vol.Required(CONF_BRIDGE_ENABLED, default=bool(opts.get(CONF_BRIDGE_ENABLED, False))): bool,
+                vol.Required(CONF_BRIDGE_PROTOCOL, default=opts.get(CONF_BRIDGE_PROTOCOL, "ddp")):
+                    SelectSelector(SelectSelectorConfig(options=["ddp", "e131"], mode=SelectSelectorMode.LIST,
+                                                        translation_key="bridge_protocol")),
+                **fields,
+                vol.Required(CONF_BRIDGE_RESTORE, default=bool(opts.get(CONF_BRIDGE_RESTORE, True))): bool,
             }),
         )

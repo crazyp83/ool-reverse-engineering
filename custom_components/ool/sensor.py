@@ -8,11 +8,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import PLAY_STATUS
 from .entity import OOLEntity
+from . import extras as ex
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     c = entry.runtime_data
-    async_add_entities([OOLPlayStatus(c), OOLRssi(c), OOLFirmware(c), OOLPairedDevices(c), OOLWatchdog(c)])
+    async_add_entities([OOLPlayStatus(c), OOLRssi(c), OOLFirmware(c), OOLPairedDevices(c), OOLWatchdog(c), OOLHolidayTheme(c)])
 
 
 class OOLPlayStatus(OOLEntity, SensorEntity):
@@ -125,3 +126,33 @@ class OOLWatchdog(OOLEntity, SensorEntity):
         c = self.coordinator
         return {**c.watchdog.as_dict(), "hub_power_switch": c.hub_power_switch,
                 "queue": dict(c.queue.stats), "flashes": dict(c.flashes.counts)}
+
+
+class OOLHolidayTheme(OOLEntity, SensorEntity):
+    """Today's holiday theme from the built-in calendar (US dates), or 'none'."""
+
+    _attr_name = "Holiday theme"
+    _attr_icon = "mdi:calendar-star"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "holiday_theme")
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> str:
+        key = self.coordinator.today_holiday()
+        return ex.THEMES[key].name if key else "none"
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        c = self.coordinator
+        key = c.today_holiday()
+        return {"key": key, "auto_holiday": c.auto_holiday, "quiet_hours_now": c.quiet_now(),
+                "themes": [t.name for t in ex.THEMES.values()],
+                "bridge": None if c.bridge is None else {**c.bridge.stats, "active": c.bridge.active,
+                                                          "error": c.bridge_error},
+                "music_sync_lights": len(c.hue_lights) + len(c.wled_lights),
+                "homekit_sync": getattr(c, "homekit_sync_status", None)}
