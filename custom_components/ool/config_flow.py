@@ -3,11 +3,11 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .const import CONF_KEY, DEFAULT_PORT, DOMAIN
+from .const import CONF_KEY, CONF_SHOW_ALL_SONGS, DEFAULT_PORT, DOMAIN
 from .protocol import OOLAuthError, OOLClient, OOLConnectionError
 
 
@@ -34,3 +34,22 @@ class OOLConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
         })
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    @staticmethod
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return OOLOptionsFlow()
+
+
+class OOLOptionsFlow(OptionsFlow):
+    """Per-hub options. self.config_entry is set by Home Assistant."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        current = bool(self.config_entry.options.get(CONF_SHOW_ALL_SONGS, False))
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Required(CONF_SHOW_ALL_SONGS, default=current): bool,
+            }),
+        )

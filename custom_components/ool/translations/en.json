@@ -39,21 +39,21 @@
     },
     "set_playlist": {
       "name": "Set playlist",
-      "description": "Set the 12-slot playlist. Song numbers are 1-12 as shown in the app. 0 is an empty slot. The list is padded with empty slots to 12.",
+      "description": "Set the 12-slot playlist. Song numbers are 1\u201312 as shown in the app. 0 is an empty slot. The list is padded with empty slots to 12. Songs 7\u201312 are rejected unless an Operation 2 speaker is paired, or \u201cShow all 12 songs\u201d is on.",
       "fields": {
         "songs": {
           "name": "Songs",
-          "description": "List of song numbers 1-12, or 0 for an empty slot."
+          "description": "List of song numbers 1\u201312, or 0 for an empty slot. Songs 7\u201312 need an Operation 2 speaker (or the options override)."
         }
       }
     },
     "play_song": {
       "name": "Play song",
-      "description": "Play a built-in song. Use a number 1-12 as shown in the app, or the song name. Playing a song may turn the lights on.",
+      "description": "Play a built-in song. Use a number 1\u201312 as shown in the app, or the song name. Playing a song may turn the lights on. Songs 7\u201312 are rejected unless an Operation 2 speaker is paired, or \u201cShow all 12 songs\u201d is on.",
       "fields": {
         "song": {
           "name": "Song",
-          "description": "Song number 1-12, or the song name."
+          "description": "Song number 1\u201312, or the song name. Songs 7\u201312 need an Operation 2 speaker (or the options override)."
         }
       }
     },
@@ -164,6 +164,20 @@
         "confirm": {
           "name": "Confirm",
           "description": "Must be true; the Danger zone switch must also be on."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Orchestra of Lights options",
+        "description": "Songs 7\u201312 only play on an Operation 2 speaker. They stay hidden unless one is paired, or you turn this on.",
+        "data": {
+          "show_all_songs": "Show all 12 songs"
+        },
+        "data_description": {
+          "show_all_songs": "By default this matches the official app: songs 7\u201312 appear only when the paired-device list includes an Operation 2 speaker. Turn this on to always show them. A first-generation Lightshow Box is silent on those tracks."
         }
       }
     }
