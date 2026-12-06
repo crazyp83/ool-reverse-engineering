@@ -180,7 +180,9 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    client = OOLClient(entry.data[CONF_HOST], entry.data[CONF_KEY], DEFAULT_PORT)
+    client = OOLClient(
+        entry.data[CONF_HOST], entry.data[CONF_KEY], DEFAULT_PORT,
+        tz=lambda: dt_util.get_default_time_zone())  # HA's configured zone, re-read each session (DST-safe)
     coordinator = OOLCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

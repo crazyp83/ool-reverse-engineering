@@ -32,7 +32,7 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
 
     @property
     def state(self) -> MediaPlayerState:
-        return {1: MediaPlayerState.PLAYING, 2: MediaPlayerState.PAUSED}.get(
+        return {1: MediaPlayerState.PLAYING, 3: MediaPlayerState.PLAYING, 2: MediaPlayerState.PAUSED}.get(
             self.coordinator.data.play_status, MediaPlayerState.IDLE)
 
     @property
@@ -66,14 +66,18 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
         }
 
     async def async_media_play(self) -> None:
-        # No resume opcode: playing the same song id again resumes/restarts it.
-        await self.coordinator.async_send([p.body_music_play(self.coordinator.data.play_index)])
+        # Paused: send the app's resume frame (aa 00 00 01 03). Otherwise start the last song id.
+        if self.coordinator.data.play_status == 2:
+            await self.coordinator.async_send([p.body_music_resume()])
+        else:
+            await self.coordinator.async_send([p.body_music_play(self.coordinator.data.play_index)])
 
     async def async_media_pause(self) -> None:
         await self.coordinator.async_send([p.body_music_pause()])
 
     async def async_media_stop(self) -> None:
-        await self.coordinator.async_send([p.body_music_stop()])
+        # The hub/app have no stop frame (aa 00 00 01 03 is resume); the app's "stop" is pause.
+        await self.coordinator.async_send([p.body_music_pause()])
 
     async def async_set_volume_level(self, volume: float) -> None:
         await self.coordinator.async_send([p.body_music_volume(round(volume * 100))])

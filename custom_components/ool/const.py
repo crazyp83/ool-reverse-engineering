@@ -40,7 +40,7 @@ SONGS: dict[int, str] = {
     11: "Have Yourself a Merry Little Christmas",
 }
 MUSIC_MODES: dict[int, str] = {0: "Loop", 1: "Random"}
-PLAY_STATUS: dict[int, str] = {0: "idle", 1: "playing", 2: "paused", 3: "stopped"}
+PLAY_STATUS: dict[int, str] = {0: "idle", 1: "playing", 2: "paused", 3: "resumed"}  # 3 = the app's resume; there is no stop frame
 EMPTY_SLOT = 255
 EMPTY_OPTION = "Empty"
 PLAYLIST_OPTIONS = [EMPTY_OPTION] + list(SONGS.values())

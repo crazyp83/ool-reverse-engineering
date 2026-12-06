@@ -179,14 +179,28 @@ def split_frames(buf: bytes) -> tuple[list[bytes], bytes]:
 
 
 # ------------------------------------------------------------------ frame bodies
-def tz_tail(now: datetime.datetime | None = None) -> bytes:
-    now = (now or datetime.datetime.now()).astimezone()
+def _local_now(now: datetime.datetime | None, tz) -> datetime.datetime:
+    """Wall-clock time to send. `tz` is a tzinfo (or a callable returning one) such as Home Assistant's
+    configured time zone; without it the process time zone is used. Resolved on every call, so a daylight
+    saving change is picked up by the next session instead of staying at the offset of start-up."""
+    if callable(tz):
+        tz = tz()
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if tz is not None:
+        return now.astimezone(tz)
+    return now if now.tzinfo is not None else now.astimezone()  # aware: keep its zone; naive: process zone
+
+
+def tz_tail(now: datetime.datetime | None = None, tz=None) -> bytes:
+    """sign (1 = west of UTC), whole hours, 0, 0. The hub only takes whole hours (the app rounds the
+    same way), so a +5:30 zone is sent as +5."""
+    now = _local_now(now, tz)
     off = now.utcoffset().total_seconds() / 3600
     return bytes([1 if off < 0 else 0, int(abs(off)), 0, 0])
 
 
-def body_hello(now: datetime.datetime | None = None) -> bytes:
-    now = (now or datetime.datetime.now()).astimezone()
+def body_hello(now: datetime.datetime | None = None, tz=None) -> bytes:
+    now = _local_now(now, tz)
     return bytes([OP_SET, 0, 0, 0xE1, now.hour, now.minute, now.second]) + tz_tail(now)
 
 
@@ -303,7 +317,9 @@ def body_music_pause() -> bytes:
     return bytes([OP_SET, 0, 0, 0x01, 0x02, 0, 0, 0, 0, 0, 0])
 
 
-def body_music_stop() -> bytes:
+def body_music_resume() -> bytes:
+    """aa 00 00 01 03: the app sends this to continue after a pause (MyApp.d(), HomeActivity play button
+    when its paused flag is set). It is RESUME, not stop; the app has no stop frame (stop = pause)."""
     return bytes([OP_SET, 0, 0, 0x01, 0x03, 0, 0, 0, 0, 0, 0])
 
 
@@ -535,13 +551,14 @@ def _version_tuple(v: str | None) -> tuple[int, ...]:
 class OOLClient:
     """Connect-per-operation client; operations are serialised."""
 
-    def __init__(self, host: str, key: str, port: int = 8087, timeout: float = 3.0) -> None:
+    def __init__(self, host: str, key: str, port: int = 8087, timeout: float = 3.0, tz=None) -> None:
         self.host, self.key, self.port, self.timeout = host, key, port, timeout
+        self.tz = tz  # tzinfo or callable -> tzinfo for the clock sent in the hello (None = process time zone)
         self._lock = asyncio.Lock()
         self.version: str | None = None
 
     async def _handshake(self, s: _Session) -> None:
-        await s.send(body_hello())
+        await s.send(body_hello(tz=self.tz))
         await s.wait_for(lambda f: f[:1] == bytes([OP_SET]), 1.0)
         await s.send(body_auth_probe())
         await s.wait_for(lambda f: f[:1] == bytes([OP_AUTH]), 1.0)
@@ -786,7 +803,7 @@ class OOLClient:
         s = _Session(self.host, self.port, self.timeout)
         try:
             await s.open()
-            await s.send(body_hello())
+            await s.send(body_hello(tz=self.tz))
             await s.wait_for(lambda f: f[:1] == bytes([OP_SET]), 1.0)
             await s.send(body_auth_key(key))
             r = await s.wait_for(lambda f: f[:2] == bytes([OP_AUTH, 0x01]), 1.5)
