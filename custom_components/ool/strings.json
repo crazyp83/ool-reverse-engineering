@@ -269,7 +269,7 @@
           "watchdog_enabled": "Off by default. When on, and the hub stops accepting connections for the number of polls below, the hub power switch is turned off for 10 seconds and back on. Fires an ool_event each time. Needs a hub power switch.",
           "watchdog_polls": "Consecutive polls (30 s apart) where the hub refused or timed out the connection. A busy hub (for example the phone app is connected) does not count.",
           "watchdog_cooldown_minutes": "Minimum time between two power cycles.",
-          "sets": "Optional. One light set per line as 'Set name: switch.plug_entity'. Each line adds a 'Set <name>' switch that turns that set's plug on or off. The hub cannot address sets one by one, so this is the way to control them separately."
+          "sets": "Optional. One light set per line as 'Set name: switch.plug_entity'. Each line adds a switch named 'Set' plus the set name (for example 'Set Front yard') that turns that set's plug on or off. The hub cannot address sets one by one, so this is the way to control them separately."
         }
       }
     },
