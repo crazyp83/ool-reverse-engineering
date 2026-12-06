@@ -1,0 +1,52 @@
+blueprint:
+  name: Orchestra of Lights - flash when something happens
+  description: >
+    Flash the Orchestra of Lights when an entity changes to a given state (a doorbell
+    press, a person arriving home, a weather alert turning on), then put back what was
+    showing. Uses the rate-limited ool.flash service, so a chattering sensor cannot
+    flood the hub.
+  domain: automation
+  input:
+    trigger_entity:
+      name: Trigger entity
+      selector:
+        entity: {}
+    to_state:
+      name: To state
+      description: Fire when the entity changes to this state (for example on, home, or pressed). Leave empty for any change.
+      default: ""
+      selector:
+        text: {}
+    color:
+      name: Colour
+      default: white
+      selector:
+        text: {}
+    count:
+      name: Flashes
+      default: 3
+      selector:
+        number: {min: 1, max: 10}
+    on_seconds:
+      name: On time
+      default: 0.5
+      selector:
+        number: {min: 0.25, max: 10, step: 0.05, unit_of_measurement: s}
+mode: single
+max_exceeded: silent
+trigger:
+  - platform: state
+    entity_id: !input trigger_entity
+variables:
+  wanted: !input to_state
+condition:
+  - condition: template
+    value_template: "{{ wanted == '' or trigger.to_state.state == wanted }}"
+action:
+  - service: ool.flash
+    data:
+      color: !input color
+      count: !input count
+      on_seconds: !input on_seconds
+      off_seconds: 0.4
+      key: "{{ trigger.entity_id }}"

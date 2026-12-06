@@ -13,9 +13,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Run standalone protocol and danger-zone tests
+      - name: Install PyYAML (show files)
+        run: python3 -m pip install pyyaml
+      - name: Run standalone protocol, danger-zone and engine tests
         run: |
           # These are standalone scripts with a fake hub. They do not need
           # Home Assistant or network access to a real hub.
           python3 tests/test_protocol.py
           python3 tests/test_danger.py
+          python3 tests/test_engine.py
