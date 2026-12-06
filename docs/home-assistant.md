@@ -1,0 +1,220 @@
+# Home Assistant integration
+
+Domain: `ool`. Version: **0.3.0**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
+
+## Install
+
+This integration is a regular custom component. It works on **Home Assistant OS**, **Supervised**, **Container**, and **Core**. For official-app setup, the hub password, and finding the hub's address, see [ool-user-guide.md](ool-user-guide.md).
+
+### Network requirement
+
+The Home Assistant host must be able to open **TCP port 8087** to the hub.
+
+- Typically that means the same LAN or VLAN.
+- If Home Assistant and the hub are on different VLANs or subnets, allow TCP 8087 from the HA host to the hub. You do not need to open 8087 to the internet.
+- A DHCP reservation in your router (any brand) keeps the address stable. A hostname that already tracks the hub is also fine.
+- The hub can be on Ethernet, Wi-Fi, or both; the integration does not care, as long as 8087 is reachable.
+
+The integration polls about every 30 seconds, opening a short TCP session each time and then disconnecting.
+
+### Install the files
+
+Pick one:
+
+- **HACS** (any install type that can run HACS): add this GitHub repository as a custom integration, install **Gemmy Orchestra of Lights**, then restart.
+- **Manual copy**: place the `custom_components/ool` folder from this repository into your Home Assistant configuration directory:
+  - **OS or Supervised:** `/config/custom_components/ool`
+  - **Container:** the `custom_components/ool` directory inside the config folder you mount into the container
+  - **Core:** `<your config dir>/custom_components/ool` (the directory you pass to Home Assistant)
+
+Restart Home Assistant, then go to Settings → Devices & services → Add integration → **Gemmy Orchestra of Lights**. Enter a host the HA machine can reach (IP or hostname) and the hub password you set in the official app.
+
+Close the official Orchestra of Lights app completely before you add or reload the integration. The hub accepts only one TCP client at a time.
+
+### Config flow
+
+Fields: host, password. The password is stored in the config entry (Home Assistant's usual secret store for integrations) and is redacted from diagnostics. A failed login (wrong password or unreachable hub) is reported in the flow and can be retried.
+
+## Entities
+
+All entities belong to one device, **Orchestra of Lights Hub**.
+
+| Entity | Kind | Notes |
+|--------|------|-------|
+| Light (device name) | `light` | On/off, brightness, RGB, theme as color-mode / effects as supported by the light entity |
+| Effect style | `select` | Steady, Glimmer, Sparkle, Starry Night, Lightshow. Preset shows (themes 0, 1, 2, 4) are always sent with Lightshow; other styles are refused for those themes |
+| Speaker | `media_player` | Play, pause, stop, volume. Play may turn the lights on. No true resume |
+| Music mode | `select` | Loop or Random |
+| Playlist slot 1–12 | `select` | Song name or Empty. Songs 7–12 are Operation 2 tracks |
+| Music status | `sensor` | idle / playing / paused / stopped |
+| Firmware | `sensor` (diagnostic) | For example 5.8.3 / radio 4 |
+| Wi-Fi signal | `sensor` (diagnostic) | RSSI; `unknown` or unavailable on Ethernet (`ff`) |
+| Paired devices | `sensor` (diagnostic) | Bound-slot count. Attributes: group, device list (product, type, slot, bound, key). Polled every 10 minutes, first refresh shortly after setup |
+| Timer | `switch` | Arms the hub's daily schedule |
+| Timer on time / off time | `time` | 24-hour local times |
+| Bluetooth audio | `switch` | Explicit `a6 0d` |
+| Danger zone unlocked | `switch` (config) | Off after restart; relocks after 120 seconds and after reset / password / Wi-Fi |
+| Refresh paired devices | `button` (diagnostic) | Read the list now |
+| Start pairing mode | `button` (config, disabled until unlocked) | Active RF scan |
+| Scan and bind all | `button` (config, disabled until unlocked) | Scan, then bind every unbound device found |
+| Reset all lights | `button` (config, disabled until unlocked) | `a6 0c` |
+
+Danger-zone buttons and services are not exposed to Apple Home.
+
+## Services (`ool.*`)
+
+Safe (no danger-zone unlock):
+
+| Service | Fields | Notes |
+|---------|--------|-------|
+| `set_timer` | `enable`, `on_time`, `off_time` (each optional) | Unspecified fields keep their current values. Leave disabled if automations drive the lights |
+| `set_playlist` | `songs` (required) | App numbers 1–12, or 0 for empty; padded to 12 slots. Default order example: `[2, 1, 3, 4, 6, 5]` |
+| `play_song` | `song` (required) | App number 1–12 or the song name. May turn the lights on |
+| `refresh_devices` | none | Read-only list; returns the parsed devices when the service supports a response |
+
+Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is sent):
+
+| Service | Fields | Notes |
+|---------|--------|-------|
+| `start_pairing_scan` | `confirm` | Turns Bluetooth audio off first if it is on, like the app |
+| `bind_device` | `device` (hex key or list), optional `group`, `confirm` | Key must already be in the list and unbound |
+| `unbind_device` | `device`, optional `group`, `confirm` | Device stops responding until paired again |
+| `reset_all_lights` | `confirm` | Can unpair devices. Relocks the danger zone afterwards |
+| `set_hub_password` | `new_password`, `confirm` | 6–10 characters. Forgetting it locks every client out. Avoid storing this in automations |
+| `wifi_join` | `ssid`, `password`, optional `auth` (default 3 = WPA2-PSK, inferred), `confirm` | The hub may drop off while it switches network |
+| `scan_and_bind_all` | optional `timeout` (5–120 s, default 30), `confirm` | App's scan + bind-all path. Bluetooth is not turned back on. Already-paired devices are left alone. Tested on a fake hub only |
+
+Always blocked, even with the danger zone unlocked: firmware update (`a6 bb`), `a6 08`, `a6 0b`, group rename (`a5 03`), Wi-Fi scan (`a1 00`).
+
+## Example automations
+
+These are complete examples. They are **not** turned on for you: enabling them would run a real show every day. Prefer these over the hub's own timer, and leave the hub timer off so the two do not fight.
+
+Entity ids below assume a default device name. Adjust if you renamed the hub.
+
+```yaml
+automation:
+  - id: ool_lights_on_sunset
+    alias: OOL lights on at sunset
+    description: Turn the show on at sunset with Christmas LightShow.
+    trigger:
+      - platform: sun
+        event: sunset
+    action:
+      - service: light.turn_on
+        target:
+          entity_id: light.orchestra_of_lights_hub
+        data:
+          effect: "Christmas LightShow"
+          brightness_pct: 100
+
+  - id: ool_music_show_after_sunset
+    alias: OOL music show 15 minutes after sunset
+    description: Set the playlist and volume, then start the first track.
+    trigger:
+      - platform: sun
+        event: sunset
+        offset: "00:15:00"
+    action:
+      - service: ool.set_playlist
+        data:
+          songs: [2, 1, 3, 4, 6, 5]
+      - service: select.select_option
+        target:
+          entity_id: select.orchestra_of_lights_hub_music_mode
+        data:
+          option: Loop
+      - service: media_player.volume_set
+        target:
+          entity_id: media_player.orchestra_of_lights_hub_speaker
+        data:
+          volume_level: 0.19
+      - service: ool.play_song
+        data:
+          song: 2
+
+  - id: ool_music_off_21
+    alias: OOL music off at 9 PM
+    trigger:
+      - platform: time
+        at: "21:00:00"
+    action:
+      - service: media_player.media_stop
+        target:
+          entity_id: media_player.orchestra_of_lights_hub_speaker
+
+  - id: ool_all_off_23
+    alias: OOL everything off at 11 PM
+    trigger:
+      - platform: time
+        at: "23:00:00"
+    action:
+      - service: media_player.media_stop
+        target:
+          entity_id: media_player.orchestra_of_lights_hub_speaker
+      - service: light.turn_off
+        target:
+          entity_id: light.orchestra_of_lights_hub
+
+  - id: ool_sunrise_safety_off
+    alias: OOL sunrise safety off
+    description: Make sure the show is off at sunrise even if the 11 PM off was missed.
+    trigger:
+      - platform: sun
+        event: sunrise
+    action:
+      - service: media_player.media_stop
+        target:
+          entity_id: media_player.orchestra_of_lights_hub_speaker
+      - service: light.turn_off
+        target:
+          entity_id: light.orchestra_of_lights_hub
+```
+
+An arrival-based automation is not included; it needs a real presence sensor or phone tracker, which this integration does not provide.
+
+## HomeKit Bridge
+
+Use Home Assistant's built-in **HomeKit Bridge** integration and include only the Orchestra of Lights entities (the light, effect style, speaker play/pause, and any script or helper switches you create for "show on", "music show", "all off", or a favorite theme). Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
+
+Apple Home will show an uncertified-accessory warning; that is expected. Add the accessory anyway and pick a room.
+
+HomeKit needs two things between Home Assistant and your Apple devices:
+
+- TCP **port 21063** reachable on the Home Assistant instance
+- A `_hap._tcp` **mDNS** advertisement that those Apple devices can see
+
+On **Home Assistant OS** and on installs that use **host networking**, this usually just works. If Home Assistant is in a container that sits behind NAT (common on some macOS and Windows Docker setups) or on a **different VLAN** from the Apple devices, mDNS may not cross that boundary. In those cases use an mDNS reflector or repeater (for example Avahi, a router or access-point mDNS helper, or a similar tool) and publish port 21063 so it is reachable from the Apple network.
+
+Pair from the Home app on a network that can see the bridge: **+** → **Add Accessory** → scan or enter the pairing code Home Assistant shows. That code is a secret; do not commit it.
+
+### Optional advanced example: republishing mDNS from a NAT container
+
+This is **not** required for Home Assistant OS or for a container with working mDNS on the LAN. If your container runtime puts Home Assistant on a private NAT network and Apple Home cannot find the bridge, you can republish the HAP advertisement on the host. `tools/homekit_mdns.py` is one example of that pattern (it uses the macOS `dns-sd` tool). Set `HOST_IP` to a host address the Apple devices can reach, and `HA_CONTAINER` to the container name. An mDNS reflector is often a cleaner long-term fix than a custom advertiser.
+
+## Danger zone
+
+The danger-zone switch starts off and relocks after two minutes, and after a reset, password change, or Wi-Fi join. Services still require `confirm: true`. Firmware update is never offered. These controls were tested against a simulated hub for byte-accurate frames; reset, bind, unbind, password, and Wi-Fi were not exercised on a live show as part of shipping this version. A live `a6 0c` sent during early research unpaired most devices; see [findings-log.md](findings-log.md).
+
+## Limitations
+
+- The official app and this integration share one TCP slot. Brief conflicts are normal; wait and retry.
+- Playing music can turn the lights on. Stop does not turn them off.
+- There is no resume command.
+- Sessions are spaced at least **1 second** apart (5 seconds after a failure). A burst of rapid reconnects can lock port 8087 until the hub is power-cycled.
+- Your own music on the speaker is Bluetooth from a phone, not controllable via the hub.
+- Playlist editing and the timer are in the integration; the hub timer and HA automations will fight if both are enabled.
+
+## Troubleshooting
+
+| Symptom | What to try |
+|---------|-------------|
+| Integration cannot connect | Confirm the host, that the Home Assistant machine can open TCP 8087 to the hub, and that the official app is fully closed. Wrong password fails auth. |
+| Official app will not connect | Close it fully, wait a couple of seconds for HA's session to drop, try again. |
+| Port 8087 accepts no connections, ping still works | Power-cycle the hub (unplug about 10 seconds). Avoid reconnect storms. |
+| Lights came on when a song started | Expected. Turn the light off separately if you only wanted audio. |
+| Play after pause restarts the song | Expected; no resume opcode. |
+| Preset theme ignores a Steady/Glimmer/Sparkle choice | Expected; those themes always use Lightshow. |
+| HomeKit cannot find the bridge | Confirm port 21063 is reachable from the Apple device and that `_hap._tcp` mDNS is visible on that network. On HA OS / host networking this is usually automatic. Across VLANs or a NAT container, add an mDNS reflector (or see the optional advertiser example above). |
+| Paired count dropped | Check the device-list attributes. If you ran Reset All Lights, use scan-and-bind-all or the official app, with lights close to the hub. |
+| Color looks wrong at low brightness | The hub stores pre-scaled RGB; hue recovery is lossy. |
