@@ -70,6 +70,11 @@ check("Tower generation", ct["generation"], "Tower (3.x, unsupported/untested)")
 check("Tower untested", ct["untested"], True)
 check("Tower update frame", ct["firmware_update_frame"], "a6 0b")
 
+check("5.6.3 does not allow Op. 2 songs", c563["supports_op2_songs"], False)
+check("5.7.2 V2 allows Op. 2 songs (even with a 6-slot playlist)", c572["supports_op2_songs"], True)
+check("5.8.3 allows Op. 2 songs", c583["supports_op2_songs"], True)
+check("Tower does not allow Op. 2 songs", ct["supports_op2_songs"], False)
+
 pl6 = p.body_playlist([1, 0, 2, 3, 5, 4], "5.6.3", 3)
 check("body_playlist 5.6.3 uses aa 05", pl6[:5], bytes([0xAA, 0, 0, 0x05, 0]))
 pl12 = p.body_playlist([1, 0, 2, 3, 5, 4], "5.8.3", 4)

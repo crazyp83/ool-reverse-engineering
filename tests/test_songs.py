@@ -116,5 +116,91 @@ expect_ok("op2 speaker allows id 11", lambda: Fake(op2, False).require_playable_
 check("playlist slot with id 8 on gen-1 displays Unavailable",
       c.song_display_name(8, gen1, False), c.UNAVAILABLE_OP2)
 
+# --- 0.3.5: classify every item; mixed speakers; hub cap ---
+check("id 2 Speaker is original-6 audio", c.classify_product(2), c.CLASS_ORIGINAL6_AUDIO)
+check("id 3 Lightshow Box is original-6 audio", c.classify_product(3), c.CLASS_ORIGINAL6_AUDIO)
+check("id 4 Projection Set of 5 is original-6 audio", c.classify_product(4), c.CLASS_ORIGINAL6_AUDIO)
+check("id 5 Projection Set of 3 is original-6 audio", c.classify_product(5), c.CLASS_ORIGINAL6_AUDIO)
+check("id 32 Virtuoso is Op. 2 audio", c.classify_product(32), c.CLASS_OP2_AUDIO)
+check("id 45 Merry Moves is Op. 2 audio", c.classify_product(45), c.CLASS_OP2_AUDIO)
+check("id 46 Speaker Op. 2 is Op. 2 audio", c.classify_product(46), c.CLASS_OP2_AUDIO)
+check("id 47 Premium Speaker is Op. 2 audio", c.classify_product(47), c.CLASS_OP2_AUDIO)
+check("id 53 unnamed is Op. 2 audio", c.classify_product(53), c.CLASS_OP2_AUDIO)
+check("id 130 Mini Light String is legacy light", c.classify_product(130), c.CLASS_LEGACY_LIGHT)
+check("id 7 Edison is legacy light", c.classify_product(7), c.CLASS_LEGACY_LIGHT)
+check("id 34 C9 Op. 2 is Op. 2 light", c.classify_product(34), c.CLASS_OP2_LIGHT)
+check("id 161 NetLight is legacy light", c.classify_product(161), c.CLASS_LEGACY_LIGHT)
+
+# no audio devices
+lights_only = [{"product_id": 130, "type": "Mini Light String", "slot": 1, "bound": True}]
+check("no audio devices -> 6 songs", c.songs_unlocked(lights_only, False, True), False)
+check("no audio original6 list empty", c.audio_devices(lights_only, "original6"), [])
+check("no audio op2 list empty", c.audio_devices(lights_only, "op2"), [])
+
+# gen-1 Box only
+box = [{"product_id": 3, "type": "Lightshow Box", "slot": 10, "bound": True}]
+check("Lightshow Box only -> 6 songs", c.songs_unlocked(box), False)
+check("Lightshow Box only listed as original-6", c.audio_devices(box, "original6"),
+      [{"slot": 10, "type": "Lightshow Box"}])
+
+# Projection Set only
+proj3 = [{"product_id": 5, "type": "Projection Set of 3", "slot": 3, "bound": True}]
+check("Projection Set only -> 6 songs", c.songs_unlocked(proj3), False)
+check("Projection Set only listed as original-6", c.audio_devices(proj3, "original6"),
+      [{"slot": 3, "type": "Projection Set of 3"}])
+
+# Op. 2 Virtuoso only
+virt = [{"product_id": 32, "type": "Virtuoso Speaker Op. 2", "slot": 1, "bound": True}]
+check("Virtuoso only -> 12 songs", c.songs_unlocked(virt), True)
+check("Virtuoso source names stay short (HomeKit-safe)",
+      list(c.visible_songs(virt).values())[6], "Jingle Bells (Vocal)")
+check("Virtuoso listed as Op. 2 audio", c.audio_devices(virt, "op2"),
+      [{"slot": 1, "type": "Virtuoso Speaker Op. 2"}])
+check("Virtuoso only has no original-6 audio", c.audio_devices(virt, "original6"), [])
+
+# Op. 2 plus gen-1 Box
+mix_box = virt + box
+check("Op. 2 + Box -> 12 songs", c.songs_unlocked(mix_box), True)
+check("Op. 2 + Box lists the Box as original-6", c.audio_devices(mix_box, "original6"),
+      [{"slot": 10, "type": "Lightshow Box"}])
+check("Op. 2 + Box still lists the Virtuoso", c.audio_devices(mix_box, "op2")[0]["type"],
+      "Virtuoso Speaker Op. 2")
+
+# Op. 2 plus gen-1 projector
+mix_proj = virt + proj3
+check("Op. 2 + projector -> 12 songs", c.songs_unlocked(mix_proj), True)
+check("Op. 2 + projector lists the projector as original-6",
+      c.audio_devices(mix_proj, "original6"),
+      [{"slot": 3, "type": "Projection Set of 3"}])
+
+# Op. 2 speaker on an old (2023/Tower) hub: capped at 6, even with the override
+check("Op. 2 speaker on an old hub is capped", c.songs_unlocked(virt, False, False), False)
+check("old hub shows 6 names", len(c.visible_songs(virt, False, False)), 6)
+check("override cannot bypass an old hub", c.songs_unlocked(virt, True, False), False)
+check("old-hub error mentions 2024-2025", "2024–2025" in c.op2_song_blocked_message(hub_allows=False))
+
+# unbound Op. 2 device does not unlock
+unbound = [{"product_id": 32, "type": "Virtuoso Speaker Op. 2", "slot": None, "bound": False}]
+check("unbound Virtuoso does not unlock", c.songs_unlocked(unbound), False)
+
+# mixed original-6 audio (Box + Projection Set + lights)
+mixed_gen1 = box + proj3 + lights_only + [{"product_id": 7, "type": "Edison Light Bulb", "slot": 5, "bound": True}]
+check("Box + Projection Set stays on 6 songs", c.songs_unlocked(mixed_gen1), False)
+check("Box + Projection Set lists both as original-6",
+      [d["type"] for d in c.audio_devices(mixed_gen1, "original6")],
+      ["Lightshow Box", "Projection Set of 3"])
+
+# once-per-play event helper
+check("event fires on idle->play song 7 with original-6 present",
+      c.should_fire_compat_event(0, 0, 1, 6, box), True)
+check("event does not fire without original-6 devices",
+      c.should_fire_compat_event(0, 0, 1, 6, []), False)
+check("event does not fire for song 1",
+      c.should_fire_compat_event(0, 0, 1, 0, box), False)
+check("event does not fire on resume of the same song",
+      c.should_fire_compat_event(2, 6, 3, 6, box), False)
+check("event fires when switching from song 7 to 8",
+      c.should_fire_compat_event(1, 6, 1, 7, box), True)
+
 print("FAILED" if fails else "ALL SONG GATING TESTS PASSED")
 sys.exit(1 if fails else 0)
