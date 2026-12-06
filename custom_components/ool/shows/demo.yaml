@@ -1,0 +1,29 @@
+# Built-in demo: about 30 seconds of themes, colours and effects, with 8 seconds of
+# song 1 at volume 5. Everything (look, power, music, volume) is restored afterwards.
+name: Demo
+description: A 30-second tour of themes, colours and effects with a short, quiet music clip. Restores the earlier state.
+max_duration: 60
+restore: true
+steps:
+  - power: true
+  - theme: Rainbow Wave
+  - wait: 4
+  - color: red
+  - wait: 1
+  - color: green
+  - wait: 1
+  - color: blue
+  - wait: 1
+  - color: gold
+    brightness: 60
+  - wait: 1.5
+  - theme: Red & Green
+    effect: Sparkle
+  - wait: 3
+  - volume: 5
+  - play_song: 1
+    label: Jingle Bells (Instrumental), quietly
+  - wait: 8
+  - pause: true
+  - theme: Christmas LightShow
+  - wait: 5

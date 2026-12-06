@@ -222,3 +222,118 @@ scan_and_bind_all:
       default: false
       selector:
         boolean:
+
+flash:
+  name: Flash
+  description: Flash the lights a colour or theme a few times, then put back what was showing (look and power). Music keeps playing unless off_mode is power. At most 6 flashes a minute; repeats with the same key inside the coalesce window are merged into the one already queued. Skipped while a show is running. Returns a result (flashed, coalesced, rate_limited, skipped_show_running, expired).
+  fields:
+    color:
+      name: Colour
+      description: Colour name (red, green, blue, white, warm_white, gold, yellow, orange, purple, pink, cyan, magenta), "#RRGGBB" or [R, G, B]. Give a colour or a theme.
+      example: red
+      selector:
+        text:
+    theme:
+      name: Theme
+      description: Theme name or number, as in the Theme select. Give a colour or a theme.
+      example: Halloween
+      selector:
+        text:
+    effect:
+      name: Effect
+      description: Effect style for a theme flash (Steady, Glimmer, Sparkle, Starry Night, Lightshow).
+      selector:
+        select:
+          options: [Steady, Glimmer, Sparkle, Starry Night, Lightshow]
+    brightness:
+      name: Brightness
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+    count:
+      name: Count
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 10
+    on_seconds:
+      name: On time
+      default: 0.5
+      selector:
+        number:
+          min: 0.25
+          max: 10
+          step: 0.05
+          unit_of_measurement: s
+    off_seconds:
+      name: Off time
+      default: 0.5
+      selector:
+        number:
+          min: 0.25
+          max: 10
+          step: 0.05
+          unit_of_measurement: s
+    off_mode:
+      name: Off mode
+      description: dark = colour black between flashes (default); power = lights off between flashes (also stops music); none = no gap.
+      default: dark
+      selector:
+        select:
+          options: [dark, power, none]
+    restore:
+      name: Restore
+      default: true
+      selector:
+        boolean:
+    key:
+      name: Key
+      description: Name used for coalescing. Defaults to the colour or theme.
+      selector:
+        text:
+    coalesce_seconds:
+      name: Coalesce window
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+
+run_show:
+  name: Run show
+  description: Run a light show, by name (built-in, or a YAML/JSON file in the ool_shows folder of your config directory) or from a definition passed here. The show holds one hub connection, sends at most 4 frames a second, and restores the earlier state when it ends or is stopped. A show is refused if it uses a song this setup cannot play. Any normal light or music command stops the running show.
+  fields:
+    show:
+      name: Show
+      example: Demo
+      selector:
+        text:
+    definition:
+      name: Definition
+      description: 'A show: {name, steps: [...], description, restore, repeat, max_duration}. Each step has one action (power, theme + effect, color + brightness, brightness, play_song, pause, resume, volume, music_mode, wait) and optional timing (at: seconds from start, at_time: "HH:MM:SS", delay: seconds).'
+      selector:
+        object:
+    restore:
+      name: Restore
+      description: Override the show's own restore setting.
+      selector:
+        boolean:
+
+stop_show:
+  name: Stop show
+  description: Stop the running show.
+  fields:
+    restore:
+      name: Restore
+      description: Put back what was showing before the show started.
+      default: true
+      selector:
+        boolean:
+
+list_shows:
+  name: List shows
+  description: List the available shows (with length, songs and whether this setup can play them), the running show, and any show files that failed to load.

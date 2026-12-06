@@ -39,21 +39,21 @@
     },
     "set_playlist": {
       "name": "Set playlist",
-      "description": "Set the 12-slot playlist. Song numbers are 1\u201312 as shown in the app. 0 is an empty slot. The list is padded with empty slots to 12. Songs 7\u201312 are rejected unless an Operation 2 speaker is paired, or \u201cShow all 12 songs\u201d is on.",
+      "description": "Set the 12-slot playlist. Song numbers are 1–12 as shown in the app. 0 is an empty slot. The list is padded with empty slots to 12. Songs 7–12 are rejected unless an Operation 2 speaker is paired, or “Show all 12 songs” is on.",
       "fields": {
         "songs": {
           "name": "Songs",
-          "description": "List of song numbers 1\u201312, or 0 for an empty slot. Songs 7\u201312 need an Operation 2 speaker (or the options override)."
+          "description": "List of song numbers 1–12, or 0 for an empty slot. Songs 7–12 need an Operation 2 speaker (or the options override)."
         }
       }
     },
     "play_song": {
       "name": "Play song",
-      "description": "Play a built-in song. Use a number 1\u201312 as shown in the app, or the song name. Playing a song may turn the lights on. Songs 7\u201312 are rejected unless an Operation 2 speaker is paired, or \u201cShow all 12 songs\u201d is on.",
+      "description": "Play a built-in song. Use a number 1–12 as shown in the app, or the song name. Playing a song may turn the lights on. Songs 7–12 are rejected unless an Operation 2 speaker is paired, or “Show all 12 songs” is on.",
       "fields": {
         "song": {
           "name": "Song",
-          "description": "Song number 1\u201312, or the song name. Songs 7\u201312 need an Operation 2 speaker (or the options override)."
+          "description": "Song number 1–12, or the song name. Songs 7–12 need an Operation 2 speaker (or the options override)."
         }
       }
     },
@@ -166,20 +166,116 @@
           "description": "Must be true; the Danger zone switch must also be on."
         }
       }
+    },
+    "flash": {
+      "name": "Flash",
+      "description": "Flash the lights a colour or theme a few times, then put back what was showing (look, power). Rate limited to 6 flashes a minute; repeats with the same key within the coalesce window are merged. Skipped while a show is running.",
+      "fields": {
+        "color": {
+          "name": "Colour",
+          "description": "Colour name (red, green, blue, white, warm_white, gold, yellow, orange, purple, pink, cyan, magenta), #RRGGBB, or [R, G, B]. Give a colour or a theme."
+        },
+        "theme": {
+          "name": "Theme",
+          "description": "Theme name or number (as in the Theme select). Give a colour or a theme."
+        },
+        "effect": {
+          "name": "Effect",
+          "description": "Effect style for a theme flash."
+        },
+        "brightness": {
+          "name": "Brightness",
+          "description": "Brightness of a colour flash, 1-100."
+        },
+        "count": {
+          "name": "Count",
+          "description": "How many flashes, 1-10."
+        },
+        "on_seconds": {
+          "name": "On time",
+          "description": "Seconds each flash stays on, 0.25-10."
+        },
+        "off_seconds": {
+          "name": "Off time",
+          "description": "Seconds between flashes, 0.25-10."
+        },
+        "off_mode": {
+          "name": "Off mode",
+          "description": "dark (colour black, default), power (lights off; also stops music) or none (no gap)."
+        },
+        "restore": {
+          "name": "Restore",
+          "description": "Put back the previous look and power afterwards."
+        },
+        "key": {
+          "name": "Key",
+          "description": "Name for coalescing; repeats with the same key inside the window are merged. Defaults to the colour/theme."
+        },
+        "coalesce_seconds": {
+          "name": "Coalesce window",
+          "description": "Seconds in which repeats with the same key are merged."
+        }
+      }
+    },
+    "run_show": {
+      "name": "Run show",
+      "description": "Run a light show: a named show (built-in or from the ool_shows folder in your config directory) or a definition passed here. Stopping it, or its end, restores the earlier state. A show is refused if it uses songs this setup cannot play.",
+      "fields": {
+        "show": {
+          "name": "Show",
+          "description": "Show name, as listed by List shows."
+        },
+        "definition": {
+          "name": "Definition",
+          "description": "A show definition (name, steps, optional description, restore, repeat, max_duration)."
+        },
+        "restore": {
+          "name": "Restore",
+          "description": "Override the show's restore setting."
+        }
+      }
+    },
+    "stop_show": {
+      "name": "Stop show",
+      "description": "Stop the running show.",
+      "fields": {
+        "restore": {
+          "name": "Restore",
+          "description": "Put back what was showing before the show started."
+        }
+      }
+    },
+    "list_shows": {
+      "name": "List shows",
+      "description": "List the available shows, which one is running, and any show files that failed to load."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Orchestra of Lights options",
-        "description": "Songs 7\u201312 need an Operation 2 speaker or projector and a 2024\u20132025 or Operation 2 hub. They stay hidden unless those are present, or you turn this on.",
+        "description": "Songs 7–12 need an Operation 2 speaker or projector and a 2024–2025 or Operation 2 hub. They stay hidden unless those are present, or you turn this on. Smart plugs are optional: everything else works without them.",
         "data": {
-          "show_all_songs": "Show all 12 songs"
+          "show_all_songs": "Show all 12 songs",
+          "hub_power_switch": "Hub power switch",
+          "watchdog_enabled": "Hub watchdog",
+          "watchdog_polls": "Failed polls before a power cycle",
+          "watchdog_cooldown_minutes": "Watchdog cooldown",
+          "sets": "Light sets on smart plugs"
         },
         "data_description": {
-          "show_all_songs": "By default this matches the official app: songs 7\u201312 appear only when a 2024\u20132025 or Operation 2 hub is in use and the paired-device list includes an Operation 2 speaker or projector. Turn this on to list them even without an Operation 2 speaker. A first-generation Lightshow Box or projection set is silent on those tracks. This option cannot enable songs 7\u201312 on a 2023 or Tower hub."
+          "show_all_songs": "By default this matches the official app: songs 7–12 appear only when a 2024–2025 or Operation 2 hub is in use and the paired-device list includes an Operation 2 speaker or projector. Turn this on to list them even without an Operation 2 speaker. A first-generation Lightshow Box or projection set is silent on those tracks. This option cannot enable songs 7–12 on a 2023 or Tower hub.",
+          "hub_power_switch": "Optional. A smart plug (switch, light or input_boolean) that powers the hub's adapter. Only the watchdog uses it.",
+          "watchdog_enabled": "Off by default. When on, and the hub stops accepting connections for the number of polls below, the hub power switch is turned off for 10 seconds and back on. Fires an ool_event each time. Needs a hub power switch.",
+          "watchdog_polls": "Consecutive polls (30 s apart) where the hub refused or timed out the connection. A busy hub (for example the phone app is connected) does not count.",
+          "watchdog_cooldown_minutes": "Minimum time between two power cycles.",
+          "sets": "Optional. One light set per line as 'Set name: switch.plug_entity'. Each line adds a 'Set <name>' switch that turns that set's plug on or off. The hub cannot address sets one by one, so this is the way to control them separately."
         }
       }
+    },
+    "error": {
+      "bad_sets": "Each line must look like 'Front yard: switch.front_yard_plug'.",
+      "watchdog_needs_switch": "Pick a hub power switch before turning on the watchdog."
     }
   }
 }

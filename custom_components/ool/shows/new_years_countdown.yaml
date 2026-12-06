@@ -1,0 +1,44 @@
+# Built-in New Year's countdown. Start it at 11:55 PM on December 31 (the example
+# automation in blueprints/ does this). It builds through the last five minutes,
+# counts down second by second from 11:59:50, then plays a lightshow with song 1 at
+# midnight and restores the earlier state at about 12:04 AM.
+# Started at any other time, it fails straight away (its steps would be hours away).
+name: New Year's countdown
+description: Run at 11:55 PM on Dec 31. Builds to midnight, counts down from 11:59:50, then a lightshow with song 1. Restores afterwards.
+max_duration: 1200
+restore: true
+steps:
+  - power: true
+  - theme: Polar White
+    effect: Glimmer
+  - at_time: "23:56:00"
+    theme: Royal Blue
+    effect: Sparkle
+  - at_time: "23:57:00"
+    theme: Gold
+    effect: Starry Night
+  - at_time: "23:58:00"
+    theme: Purple
+    effect: Sparkle
+  - at_time: "23:59:00"
+    theme: Multicolor
+    effect: Glimmer
+  - at_time: "23:59:30"
+    theme: Pure White
+    effect: Sparkle
+  - {at_time: "23:59:50", color: red, brightness: 20, label: "10"}
+  - {at_time: "23:59:51", color: orange, brightness: 28, label: "9"}
+  - {at_time: "23:59:52", color: yellow, brightness: 36, label: "8"}
+  - {at_time: "23:59:53", color: green, brightness: 44, label: "7"}
+  - {at_time: "23:59:54", color: cyan, brightness: 52, label: "6"}
+  - {at_time: "23:59:55", color: blue, brightness: 60, label: "5"}
+  - {at_time: "23:59:56", color: purple, brightness: 70, label: "4"}
+  - {at_time: "23:59:57", color: magenta, brightness: 80, label: "3"}
+  - {at_time: "23:59:58", color: pink, brightness: 90, label: "2"}
+  - {at_time: "23:59:59", color: white, brightness: 100, label: "1"}
+  - {at_time: "00:00:00", theme: Colour Frenzy, label: Happy New Year}
+  - play_song: 1
+  - wait: 240
+  - pause: true
+  - theme: Christmas LightShow
+  - wait: 2
