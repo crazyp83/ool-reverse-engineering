@@ -107,7 +107,7 @@ The hub has a BLE radio (FCC). The official app uses BLE during setup (scan name
 The Lightshow Box (speaker / light-show box, FCC ID [GPO883103B](https://fccid.io/GPO883103B)) has **6 AC outlets**:
 
 - 4 side outlets, each labeled 125 V, 60 Hz, max **1.25 A**
-- 2 unlabeled corner outlets
+- 2 unlabeled corner outlets. The manual's wording ("six outlets… each outlet is rated for a maximum of 1.25 Amps") applies to all six. Spare fuse in the box: 8 A, 125 V. The manual advises against operating the box in extreme weather.
 
 A live test on 6 December 2026 found that **all 6 are hub-switched**, including the corner outlets:
 
@@ -116,3 +116,79 @@ A live test on 6 December 2026 found that **all 6 are hub-switched**, including 
 - They flash with the built-in show music
 
 The outlets are **separate channels**. Two of them blinked at clearly different rates during the same song. The box generates that pattern itself. The hub only sends the same on/off, theme, and music commands it sends to every other device; no per-outlet command is known. Independent outlet control would need a radio capture (see [radio-plan.md](radio-plan.md) and [roadmap.md](roadmap.md)).
+
+## Device types
+
+The hub's device list (`a5 00 01`) holds a 6-byte key per device. The first two bytes, little-endian, are the **product id**. The official app only turns that id into a name (and uses a few ids to unlock Op. 2 features); **neither the app nor the hub firmware carries any capability data** (single color versus color, outlets, Bluetooth). The hub sends one theme, color, and music payload to every device and each device renders it itself, so "single color" behavior is a property of the hardware. Gemmy notes that previous-generation lights glow warm white during the six Op. 2 songs.
+
+Hub limits: **60 items** per hub (Gemmy FAQ and the app's limit; the firmware's bind handler has no cap other than frame length). Up to about 216 W (1.8 A) of lights end to end on one plug. The columns below say where each fact comes from: *app* = names in the app source, *official* = Gemmy manuals, FAQ, product pages.
+
+### Original generation ("Op. 1")
+
+| Id | App name | Class | Notes |
+|----|----------|-------|-------|
+| 1, 14 | Lightshow Tree | Tree | |
+| 2 | Speaker | **Speaker** | Bluetooth speaker |
+| 3 | Lightshow Box | **Speaker + 6 outlets** | The Lightshow Box with Speaker: 6 hub-switched outlets, Bluetooth, built-in songs 0–5, keypad timer |
+| 4 | Projection Set of 5 | Projector | Bluetooth, speaker-style buttons |
+| 5 | Projection Set of 3 | Projector | Bluetooth, fuse in the plug |
+| 6 | SnowFlurry | Décor | |
+| 7 | Edison Light Bulb | Bulb | |
+| 12 | TubeLights Pathway | Pathway | |
+| 15 | 22" Moravian Star | Décor | |
+| 17 | Candy Cane Arch Pathway | Pathway | |
+| 18 | 12' Rope Light | Rope | |
+| 21 | 36" Snowflake | Décor | |
+| 128, 129 | Topiary Tree | Tree | |
+| 130, 131 | Mini Light String / Mini Lights | String | Official listing: color-changing |
+| 132, 133 | C9 Light String / C9 Lights | String | 24 W per string |
+| 134 | Hanging Snowflake | Décor | |
+| 135–137, 150 | *(no name in the app)* | ? | The app shows the hex key |
+| 138, 139 | Lighted Wreath / Wreath | Décor | |
+| 140, 141 | Lighted Garland / Garland | Décor | |
+| 142, 143 | G100 Light String / G100 Lights | String | |
+| 144 | Faceted Icicle Light String | String | |
+| 145 | Color Changing Icicle | String | Named color-changing |
+| 146, 147 | Dancing Icicle | String | |
+| 148, 149 | Candy Cane Pathway | Pathway | |
+| 151 | Snowman Pathway | Pathway | |
+| 152 | C7 Light String | String | |
+| 153 | Hanging Sign | Décor | |
+| 160 | Gift Box Pathway | Pathway | |
+| 161 | NetLight | Net | |
+| 162 | 48" Snowman | Décor | |
+| 163 | 36" Gift Stack | Décor | |
+
+### Op. 2
+
+| Id | App name | Class |
+|----|----------|-------|
+| 22 | 24" Tube Light Starburst | Décor |
+| 23 | Star Tree Topper | Décor |
+| 25 | Tree Kit | Tree |
+| 29 | Snowflake Ornament Garland | Décor |
+| 31 | Wire Frame Ornament | Décor |
+| **32** | **Virtuoso Speaker** | **Speaker** (unlocks 12 songs) |
+| 33 | Snowflake Pathway | Pathway |
+| 34 | C9 Light String | String |
+| 35 | Curtain Light | Curtain (official: 12 animated scenes; the app only changes color) |
+| 36 | Candy Cane Pathway | Pathway |
+| 37 | NetLight | Net |
+| 38 | TubeLights | Pathway |
+| 39 | Modern Angled Icicle | String |
+| 40 | Candy Cane Lightshow Pathway Arch | Pathway |
+| 41 | Rope Light | Rope |
+| 42 | 36" Snowflake | Décor |
+| 43 | Edison Style Bulb | Bulb |
+| 44 | 22" Moravian Star | Décor |
+| 45 | Merry Moves Projection Set | **Projector** (also unlocks 12 songs) |
+| **46** | **Speaker** | **Speaker** (unlocks 12 songs) |
+| **47** | **Premium Speaker** | **Speaker** (unlocks 12 songs) |
+| 48 | Lightshow Christmas Tree | Tree |
+| 49 | 24' Lighted Spheres | Décor |
+| 50 | Blow Mold Christmas Bulb | Décor |
+| 51 | Dancing Light String | String |
+| 53 | *(no name in the app)* | Speaker-class: it unlocks 12 songs |
+| 54 | 12' Lighted Spheres | Décor |
+
+Ids not listed are unknown. Ids 2/3 and 32/46/47 are the speakers. The product ids that unlock Op. 2 features are 32, 45, 46, 47, and 53. The "Class" column is inferred from the name and Gemmy's product pages, not read from the device. Numbers for the Lightshow Box, projection sets, the 60-item limit, and the 216 W limit come from Gemmy's manuals and FAQ.

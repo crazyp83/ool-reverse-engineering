@@ -28,7 +28,7 @@ Dated notes from 5–6 December 2026 (America/New_York). Written in neutral word
 
 ## 2026-12-05 — Music, playlists, pairing list
 
-- Music play, pause, stop, volume, loop/random, and 6- and 12-slot playlists were tested live and restored afterwards. Wire song indexes are 0–11. Playing a song can turn the lights on. There is no resume opcode. Unsolicited music progress frames were not observed in short listens.
+- Music play, pause, stop, volume, loop/random, and 6- and 12-slot playlists were tested live and restored afterwards. Wire song indexes are 0–11. Playing a song can turn the lights on. The song index is the raw song id, not a playlist slot. (Corrected on 2026-12-06: `aa 00 00 01 03` is resume, not stop; there is no stop frame.) Unsolicited music progress frames were not observed in short listens.
 - The read-only device list (`a5 00 01`) was decoded: count bytes, big-endian group id, 8-byte records with a 6-byte key and a slot (`ff` = unbound). Active scan and bind/unbind layouts were taken from the app and later matched byte-for-byte in offline tests.
 
 ## 2026-12-06 — Home Assistant integration
@@ -45,6 +45,19 @@ Dated notes from 5–6 December 2026 (America/New_York). Written in neutral word
 - All six are hub-switched: steady while the show is on, off when the show is off, and they flash with music. The corner outlets are not always-on pass-through.
 - Two outlets blinked at clearly different rates during the same song, so they are **separate channels**. The box generates the pattern itself; no per-outlet hub command is known. See [hardware.md](hardware.md).
 - The on, off, and music steps were also sent from the Home Assistant integration, which behaved as expected.
+
+## 2026-12-06 — Phase 1 documentation pass
+
+Source analysis plus a few gentle live reads (at least 2.5 s between sessions; no firmware, reset, bind, scan, password-change, or Wi-Fi frames). Details are in [protocol.md](protocol.md) and [hardware.md](hardware.md).
+
+- **Resume, not stop.** The app's play button sends pause (`01 02`) and then, when paused, `01 03`; hub status becomes 3 and the app shows it as playing. The community project had it right. Live: play → 1, pause → 2, `01 03` → 3, power off → 0. Integration 0.3.2 fixed.
+- **Song id.** `play_index` is the raw id (0–11). The hub accepted all twelve ids even with a six-song playlist. Names per id cannot be read from the hub and still need an ear check.
+- **`a6 08`.** One bare frame: no reply, connection stays open, status unchanged. The firmware has no handler for sub-command 8.
+- **Device list header.** `count_a`, `count_b`, then the group id, which is the low 16 bits of the hub's Wi-Fi MAC address.
+- **Wrong password.** `a0 01 00`, socket stays open, no lockout, and the hub does not gate other commands on authentication. A correct key worked immediately afterwards.
+- **Op. 2.** The hub is unaware; the app unlocks ids above 5 when the list holds product id 32, 45, 46, 47, or 53, and picks the 12-slot playlist frame from the version reply.
+- **Clock and DST.** The hub has no DST logic and fires its timer on exact local hh:mm. The integration now sends Home Assistant's time zone offset on every connection (`01 05` winter, `01 04` summer in America/New_York).
+- **Device types.** The app has names only; no capability data exists in the app or the firmware. Table added to [hardware.md](hardware.md#device-types).
 
 ## Still parked
 

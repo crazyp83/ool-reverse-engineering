@@ -52,13 +52,13 @@ Do this in order, immediately after TCP connect:
 
 | Step | Body | Meaning | Reply |
 |------|------|---------|-------|
-| 1 | `aa 00 00 e1 HH MM SS tz_sign tz_abs 00 00` | Clock and timezone. `tz_sign` is 0 for positive offsets, 1 for negative; `tz_abs` is whole hours. Example: `01 05` = UTC−5. | `aa 01` |
+| 1 | `aa 00 00 e1 HH MM SS tz_sign tz_abs 00 00` | Clock and timezone. `tz_sign` is 0 for positive offsets, 1 for negative; `tz_abs` is whole hours. Example: `01 05` = UTC−5 (US Eastern winter), `01 04` = UTC−4 (summer). See [Clock and time zone](#clock-and-time-zone). | `aa 01` |
 | 2 | `a0 00 01` | Auth probe | Echo `a0 00 01` |
-| 3 | `a0 01` + ASCII password | Authenticate. Password is 6–10 characters. | `a0 01 01` accepted (a `00` result is presumed rejected; not confirmed with a wrong key) |
+| 3 | `a0 01` + ASCII password | Authenticate. Password is 6–10 characters. | `a0 01 01` accepted, `a0 01 00` rejected (confirmed live with a wrong key). See [Authentication behavior](#authentication-behavior) |
 | 4 | `a6 02` | Firmware version | `a6 02 maj min patch radio` — example `05 08 03 04` = 5.8.3, radio 4. Major ≤ 3 is treated as gen-1; radio ≥ 3 is "new_version" |
 | 5 | `a6 01` | Full status | 41-byte body (43 bytes including the length prefix) |
 
-The iOS app also sends a bare `a6 08` after this, with no reply. The purpose is still unclear. The Android app does **not** send `a6 08`. This project never sends it.
+The iOS app also sends a bare `a6 08` after this. Tested once on a real hub (firmware 5.8.3): **no reply, the connection stays open, and the status frame is unchanged**. The firmware's `a6` handler has no sub-command 8, so it does nothing. The purpose is unknown. The Android app does **not** send `a6 08`. This project never sends it.
 
 ## Status reply (`a6 01`)
 
@@ -70,7 +70,7 @@ Offsets below **include the 2-byte length prefix** (the same convention the offi
 | 2–3 | `a6 01` |
 | 4 | Unused (often `00`) |
 | 5 | `play_mode` — 0 loop, 1 random |
-| 6 | `play_status` — 0 idle, 1 playing, 2 paused, 3 stopped |
+| 6 | `play_status` — 0 idle, 1 playing, 2 paused, 3 resumed (playing again after a pause; the app shows it as playing) |
 | 7 | `play_index` — current song, 0-based |
 | 8 | Volume (0–100 observed) |
 | 9–14 | Playlist slots 1–6 (`0xFF` = empty) |
@@ -158,12 +158,14 @@ All of these are `aa 00 00 01` plus a sub-type. They get no immediate reply; rea
 | Mode | `00  m` (padded) | 0 = loop, 1 = random |
 | Play | `01  song` (padded) | Play song `song` (0–11) |
 | Pause | `02` (padded) | Pause |
-| Stop | `03` (padded) | Stop |
+| Resume | `03` (padded) | Resume after a pause (the official app sends this when the play button is pressed while paused). The hub then reports `play_status` 3 |
 | Volume | `04  vol  vol` (padded) | Volume, byte duplicated |
 
-There is **no resume** opcode. Sending play for the same song returns `play_status=1`; it is not known whether the speaker continues mid-track or restarts.
+There is **no stop** frame. The app's stop is pause. (Earlier versions of these notes called `03` *stop*; the app's source and the community project [orchestra-of-lights-ha](https://github.com/HomeLab-jay/orchestra-of-lights-ha) both treat it as resume.) Sending play for the same song again returns `play_status=1` and may restart the track. `a6 09 00` (power off) silences the speaker and resets `play_status` to 0.
 
-Playing a song can turn the lights on. Stop does not turn them off. Music commands do not change theme, effect, color, or brightness by themselves.
+The song index in `play` is the raw **song id** (0–11), not a playlist slot. The hub does not check it against the playlist: all twelve ids were accepted and echoed in `play_index` on a hub whose playlist held only six songs. Which song a given id plays is decided by the speaker, so the hub cannot tell you.
+
+Playing a song can turn the lights on. Pause and resume do not turn them off. Music commands do not change theme, effect, color, or brightness by themselves.
 
 ### Playlists — types `05` and `06`
 
@@ -211,7 +213,30 @@ Songs 7–12 (wire 6–11) are the Operation 2 tracks and may need a newer speak
 
 This is the official app's "refresh the list I already know" request. It does not bind or unbind. See [pairing.md](pairing.md) for the reply layout (count bytes, big-endian group id, 8-byte records: 6-byte key + slot + pad). Slot `ff` = unbound. The 2-byte group id is unique to each hub; documentation and tests use `12 34` only as an **example** of the format.
 
+Reply header (body, without the 2-byte length): `a5 00 | count_a | count_b | gid_hi gid_lo | ff ff | records`. `count_a` is the number of devices in the list (10 on the test hub); `count_b` was 0. The **group id is the low 16 bits of the hub's Wi-Fi station MAC address** (the Ethernet MAC is the Wi-Fi MAC plus 3 on this ESP32) and is also the first two bytes of the hub's radio id. The two `ff` bytes are constant. Records are 8 bytes: 6-byte device key, hub-assigned slot number (`ff` = not bound), `00`. The first two bytes of a device key, little-endian, are the product id (see [Device types](hardware.md#device-types)).
+
 An active RF scan is `02 00 a5 ff` and is **not** read-only.
+
+## Authentication behavior
+
+Confirmed from firmware and one live test:
+
+- A wrong key gets `a0 01 00`. The socket stays open, the next frame is answered normally, and the correct key works immediately afterwards. There is **no lockout, counter, delay, or reset on failure**.
+- The firmware does **not** gate commands on authentication. The `a0` handler only sends its reply; `a6 02` was answered on a socket whose auth had just failed. Treat the password as advisory on your LAN.
+
+## Clock and time zone
+
+The first frame of every session sets the hub's clock: `aa 00 00 e1 HH MM SS sign abs 00 00`. The sign byte is 1 for west of UTC. The hub turns this into a POSIX time-zone offset (the sign is inverted internally, which the firmware handles) and, when it has Internet, also syncs with NTP. It has **no daylight-saving logic**: it only knows the offset you last sent. The daily timer fires on an exact `hh:mm` match against that local time, once the clock is valid.
+
+- The Android app sends one whole-hour offset (zone plus DST) computed when the app starts, so a DST change while the app stays open is not picked up.
+- The Home Assistant integration (0.3.2 and later) sends **Home Assistant's configured time zone**, read again for each session, so the offset follows DST on the next poll: `01 05` in winter and `01 04` in summer for America/New_York. Half-hour zones are rounded to whole hours, as the app does. Versions up to 0.3.1 used the Python process time zone, which is wrong whenever it differs from Home Assistant's.
+
+## Op. 2 songs (ids 6–11) and playlists
+
+The hub does not know whether the speaker is an Op. 2 model. The decisions are in the app:
+
+- **Unlock:** the app enables ids above 5 only if the device list contains product id 32, 45, 46, 47, or 53. The hub accepts a play for ids 6–11 regardless (tested). What a first-generation speaker (product id 2 or 3) does with them is unknown.
+- **Playlist frame:** the app sends the 12-slot `aa 06` when the `a6 02` radio byte is 3 or more and the version string is greater than `5.7.2` (a plain string comparison), otherwise the 6-slot `aa 05`. Firmware 5.8.3 accepted both. The status frame always has room for slots 7–12.
 
 ## Keepalive
 
@@ -228,7 +253,7 @@ Do not send these unless you intend the side effect. The Home Assistant integrat
 | Frame | Effect |
 |-------|--------|
 | `a6 0c` | **Reset All Lights / super-reset.** The Android app's reset command. Can unpair devices on the RF side. During early probing, this command unpaired 9 of 10 devices on a test hub. The official app is meant to scan and bind them again afterwards. |
-| `a6 08` | Sent bare by the iOS app on every connect; no reply, no status change observed. **Not** the Android reset command. Purpose unknown. Always blocked here. |
+| `a6 08` | Sent bare by the iOS app on every connect. Tested once on a real hub: no reply, connection stays open, no status change; the firmware has no handler for it. **Not** the Android reset command. Purpose unknown. Always blocked here (the Home Assistant proxy used in testing also blocks it). |
 | `a6 bb` + length + HTTPS URL | **Start OTA.** Production URL is `https://cdndraw.echo-xm.com/ool_ota.bin`. Authenticity is HTTPS plus image-header checks, not an extra app signature. A bare `a6 bb` with no URL was inert. **Always blocked.** |
 | `a6 0b` | Unused / dead OTA-path template in the app. Always blocked. |
 | `a5 01` | Bind device keys into a group |

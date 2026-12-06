@@ -43,10 +43,10 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 |--------|------|-------|
 | Light (device name) | `light` | On/off, brightness, RGB, theme as color-mode / effects as supported by the light entity |
 | Effect style | `select` | Steady, Glimmer, Sparkle, Starry Night, Lightshow. Preset shows (themes 0, 1, 2, 4) are always sent with Lightshow; other styles are refused for those themes |
-| Speaker | `media_player` | Play, pause, stop, volume. Play may turn the lights on. No true resume |
+| Speaker | `media_player` | Play, pause, resume, volume. Play may turn the lights on. Play while paused sends the app's resume frame. The hub has no stop frame, so `media_stop` pauses |
 | Music mode | `select` | Loop or Random |
 | Playlist slot 1–12 | `select` | Song name or Empty. Songs 7–12 are Operation 2 tracks |
-| Music status | `sensor` | idle / playing / paused / stopped |
+| Music status | `sensor` | idle / playing / paused / resumed (`resumed` = playing again after a pause) |
 | Firmware | `sensor` (diagnostic) | For example 5.8.3 / radio 4 |
 | Wi-Fi signal | `sensor` (diagnostic) | RSSI; `unknown` or unavailable on Ethernet (`ff`) |
 | Paired devices | `sensor` (diagnostic) | Bound-slot count. Attributes: group, device list (product, type, slot, bound, key). Polled every 10 minutes, first refresh shortly after setup |
@@ -199,8 +199,9 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 ## Limitations
 
 - The official app and this integration share one TCP slot. Brief conflicts are normal; wait and retry.
-- Playing music can turn the lights on. Stop does not turn them off.
-- There is no resume command.
+- Playing music can turn the lights on. Pause, resume, and `media_stop` (which is a pause) do not turn them off. Turn the light off to silence the speaker completely.
+- The hub has no stop frame. `media_player.media_stop` sends pause; `media_play` while paused sends resume.
+- The hub clock is set from **Home Assistant's configured time zone** on every connection, so the hub timer follows daylight saving time. Set your time zone in Home Assistant (Settings > System > General).
 - Sessions are spaced at least **1 second** apart (5 seconds after a failure). A burst of rapid reconnects can lock port 8087 until the hub is power-cycled.
 - Your own music on the speaker is Bluetooth from a phone, not controllable via the hub.
 - Playlist editing and the timer are in the integration; the hub timer and HA automations will fight if both are enabled.
@@ -213,7 +214,7 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 | Official app will not connect | Close it fully, wait a couple of seconds for HA's session to drop, try again. |
 | Port 8087 accepts no connections, ping still works | Power-cycle the hub (unplug about 10 seconds). Avoid reconnect storms. |
 | Lights came on when a song started | Expected. Turn the light off separately if you only wanted audio. |
-| Play after pause restarts the song | Expected; no resume opcode. |
+| Hub timer fires an hour off | Integration 0.3.1 and earlier used the Python process time zone. Update to 0.3.2 or later and check Home Assistant's time zone. |
 | Preset theme ignores a Steady/Glimmer/Sparkle choice | Expected; those themes always use Lightshow. |
 | HomeKit cannot find the bridge | Confirm port 21063 is reachable from the Apple device and that `_hap._tcp` mDNS is visible on that network. On HA OS / host networking this is usually automatic. Across VLANs or a NAT container, add an mDNS reflector (or see the optional advertiser example above). |
 | Paired count dropped | Check the device-list attributes. If you ran Reset All Lights, use scan-and-bind-all or the official app, with lights close to the hub. |
