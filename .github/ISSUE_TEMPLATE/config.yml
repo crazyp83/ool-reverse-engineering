@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Protocol and research questions
+    url: https://github.com/crazyp83/ool-reverse-engineering/blob/main/docs/protocol.md
+    about: Read the protocol notes before filing a bug about a command or frame layout.

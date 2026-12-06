@@ -1,0 +1,21 @@
+name: Offline tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run standalone protocol and danger-zone tests
+        run: |
+          # These are standalone scripts with a fake hub. They do not need
+          # Home Assistant or network access to a real hub.
+          python3 tests/test_protocol.py
+          python3 tests/test_danger.py

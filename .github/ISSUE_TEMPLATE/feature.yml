@@ -1,0 +1,12 @@
+name: Feature request
+description: A change or addition to the integration or documentation
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like
+      description: Describe the use case. Firmware-update commands will not be added.
+    validations:
+      required: true
