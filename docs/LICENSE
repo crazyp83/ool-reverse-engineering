@@ -1,0 +1,14 @@
+This documentation is licensed under the Creative Commons Attribution 4.0
+International License.
+
+To view a copy of this license, visit https://creativecommons.org/licenses/by/4.0/
+or send a letter to Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
+
+SPDX-License-Identifier: CC-BY-4.0
+
+You are free to share and adapt the documentation in this directory, even for
+commercial purposes, as long as you give appropriate credit.
+
+The MIT License at the repository root covers the software (the Home Assistant
+integration, tests, and tools). Gemmy's firmware, mobile apps, and trademarks
+are not included in this repository and remain the property of their owners.
