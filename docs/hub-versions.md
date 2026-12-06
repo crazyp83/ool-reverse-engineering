@@ -132,7 +132,7 @@ No images for 3.7.6 (Sep 2024; its APK bundles no hub image) and nothing in betw
 
 The 5.7.2 → 5.8.3 delta is small: no new strings, no new opcodes visible at string level; a function-level diff needs a decompiled 5.7.2 (not done) [U].
 
-Unchanged across all ESP32 images [C]: SPI bit-bang to the RF module, 10-byte payloads, RF opcodes (ACK `EF`, `F0` ID announce, `F9` bind key, `FB` BT flag …), `$aws/things/<mac>/{cmd/hub,cmd/app,request,pw,name,rssi,state,heartbeat,devicelist}` topic set, NTP pool servers `0/1.us.pool.ntp.org`.
+Unchanged across all ESP32 images [C]: SPI bit-bang to the RF module, 10-byte payloads, RF opcodes (ACK `EF`, `F0` ID announce, `F1` pair, `F9` unpair, `FB` BT flag …), `$aws/things/<mac>/{cmd/hub,cmd/app,request,pw,name,rssi,state,heartbeat,devicelist}` topic set, NTP pool servers `0/1.us.pool.ntp.org`.
 
 ### 3.3 Gen 1 Tower firmware (3.6.6 reading) [C: strings]
 

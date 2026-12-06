@@ -14,7 +14,7 @@ Set `HUB_ADDR` to your hub's 2-byte group id (from the TCP device-list reply). T
 
 - Exact data rate, CRC, and on-air address width / sync word
 - Whether the EC24RF30P uses stock nRF framing or a module-private SPI protocol
-- Full bind (`F9`) key layout and beat packets from the speaker
+- Full pair (`F1`) and unpair (`F9`) key layouts and beat packets from the speaker
 
 ## TX helpers
 

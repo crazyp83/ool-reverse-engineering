@@ -62,7 +62,7 @@ This project's clients **never send** `a6 bb`. See [network-and-cloud.md](networ
 1. Exact RF silicon and the module's register/init map.
 2. On-air data rate, CRC, preamble/sync, and address width.
 3. Whether a stock nRF24L01+ can demodulate EC24RF30P traffic at all.
-4. Exact `F9` key byte positions and the full bind/unbind air sequence.
+4. Exact `F1` (pair) and `F9` (unpair) key byte positions and the full bind/unbind air sequence.
 5. Which of the three channels each packet uses, and whether the module hops.
 6. Speaker beat opcode.
 7. Proven P1 pinout.

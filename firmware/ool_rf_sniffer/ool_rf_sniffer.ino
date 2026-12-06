@@ -50,11 +50,11 @@ const char* opcodeName(uint8_t op) {
     case 0xDD: return "CLEAR/DD";
     case 0xEF: return "ACK_EF";
     case 0xF0: return "ID_ANNOUNCE";
-    case 0xF1: return "F1";
+    case 0xF1: return "PAIR_F1";     // a5 01 bind: key + slot byte
     case 0xF2: return "RESET_SEQ";
     case 0xF5: return "POWER/F5";
     case 0xF8: return "F8";
-    case 0xF9: return "BIND_KEY";
+    case 0xF9: return "UNPAIR_F9";   // a5 02 unbind: key
     case 0xFB: return "BT_FLAG";
     case 0xFD: return "FD";
     case 0xFE: return "BCAST_FE";
