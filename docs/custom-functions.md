@@ -166,3 +166,18 @@ Ranked by value first, then by how soon it pays off. Ideas 3 and 4 jump ahead of
 | Build 1: event flashes and a shared queue | `ool.flash`, `HubQueue` (every hub write), example automations and blueprints, all disabled | Coalesce window 5 s by default; at most 6 flashes a minute; flashes older than 10 s are dropped; skipped while a show runs |
 | Build 2: show engine and New Year's countdown | `ool.run_show` / `stop_show` / `list_shows`, the **Show** select, built-in **Demo** and **New Year's countdown**, user shows in `<config>/ool_shows/` | Keepalive every 0.7 s when idle (the hub drops a quiet client after about 2 s); 4 frames a second; colour/theme re-asserted every 2 minutes; songs the setup cannot play are refused |
 | Build 3: plugs per set and the watchdog | Options: hub power switch, watchdog (off by default), failed polls (3), cooldown (30 min), set-to-plug map; **Set &lt;name&gt;** switches; **Watchdog power cycles** sensor; `ool_event` | Counts only refused or timed-out connections (not a busy hub); no ping check |
+
+## What 0.5.0 implemented
+
+| Idea | In 0.5.0 | Notes |
+|---|---|---|
+| Mixed scenes with other lights | Hue and WLED light options, `ool.apply_theme` with nine themes (Christmas, New Year, Valentine's Day, St. Patrick's Day, Easter, July 4th, Halloween, Thanksgiving, Game Day) | Colours round-robin over the other lights; a WLED effect only when the light has it; Game Day uses 1–4 team colours |
+| Holiday calendar | **Holiday theme** sensor; **Auto holiday theme** option (off by default); `holiday_theme: true` show step | Fixed date windows plus computed Easter and US Thanksgiving |
+| Beat-synced lights | **Sync other lights to music** switch (off by default) | Tempo-matched from an estimated BPM per song, not beat-locked; Hue at most 1 update/s per light; does nothing with no lights |
+| Countdowns | `ool.run_countdown`, **Christmas morning** show, custom-date template and blueprint | Built on the show engine; last 10 s count down one colour a second |
+| Smarter schedules | Quiet hours option (music start refused), example automations and a blueprint for presence, weather, wind and late hours | All examples disabled |
+| xLights / FPP | DDP or E1.31 receiver (off by default) mapping 3 channels to the whole display, optional power and theme channels | One held session, at most 4 changes/s, latest value wins, yields to any other command, restores the earlier look |
+| Siri / Apple Home | Five scripts (`examples/homekit_scenes.yaml`) and an option that keeps a UI HomeKit Bridge's list in sync | YAML bridges use `include_entity_globs`; no re-pairing either way |
+
+Still not possible: addressing one set, beat-accurate sync (the hub does not report position), and streaming faster than the hub accepts.
+

@@ -61,6 +61,8 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Show | `select` | **None** plus every loaded show. Picking a show runs it; picking None stops it and restores the earlier state. Attributes: current step, start time, last result, show files that failed to load |
 | Watchdog power cycles | `sensor` (diagnostic) | How many times the watchdog power-cycled the hub. Attributes: enabled, threshold, consecutive failed polls, last power cycle, last skip reason, queue and flash counters |
 | Set &lt;name&gt; | `switch` | One per line of the **Sets** option. Mirrors and drives that set's smart plug. Not created when no plugs are configured |
+| Holiday theme | `sensor` | 0.5.0. Today's holiday theme or `none`. Attributes: `key`, `auto_holiday`, `quiet_hours_now`, `themes`, `bridge` (xLights bridge counters), `music_sync_lights`, `homekit_sync` |
+| Sync other lights to music | `switch` | 0.5.0, off by default. Pulses the configured Hue/WLED lights in tempo while a song plays; does nothing with no lights configured |
 
 Danger-zone buttons and services are not exposed to Apple Home.
 
@@ -78,6 +80,8 @@ Safe (no danger-zone unlock):
 | `run_show` | `show` (name) or `definition` (a show), optional `restore` | Starts a show and returns its summary. Refused if the show uses a song this setup cannot play |
 | `stop_show` | `restore` (default true) | Stops the running show |
 | `list_shows` | none | Response only: every show with length, songs and whether it can play here, the running show, and file errors |
+| `apply_theme` | `theme` (key, name or `today`), `include_ool`, `include_other_lights`, `brightness` | 0.5.0. Holiday library on the display and on Hue/WLED lights; returns what it did |
+| `run_countdown` | `target`, optional `name`, `theme`/`effect`/`color`, `final_theme`/`final_effect`/`final_color`, `song`, `hold_seconds` | 0.5.0. Builds and runs a countdown show; target at most 1 h 50 min away |
 
 Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is sent):
 
@@ -202,6 +206,110 @@ When that many polls in a row fail at the connection stage (refused or timed out
 
 `examples/automations.yaml` has doorbell, arrival, weather-alert, team-score, New Year's and watchdog-notification automations, all with `initial_state: false`. `blueprints/automation/ool/` has a generic "flash when something happens" blueprint and a team-score blueprint. Nothing is enabled for you.
 
+## Themes, music sync, countdowns, quiet hours and the xLights bridge (0.5.0)
+
+Everything in this section is optional. With no other lights configured and the bridge off, 0.5.0 behaves like 0.4.0 plus the new services. The options are now three pages: **Hub and plugs** (as before), **Other lights, holidays and quiet hours**, and **xLights / FPP bridge**.
+
+### Other lights (Hue, WLED)
+
+On the second options page pick any **Hue lights** and **WLED lights** (a Hue room or zone light counts as one). They are used by `ool.apply_theme` and by the music pulse. Leave both lists empty and nothing touches other lights.
+
+### `ool.apply_theme` and the holiday library
+
+| Key | Theme name | On the display | Other lights |
+|---|---|---|---|
+| `christmas` | Christmas | Christmas LightShow | red, green, white; WLED "Merry Christmas" |
+| `new_year` | New Year | Gold, Sparkle | gold, white, silver; WLED "Fireworks" |
+| `valentines` | Valentine's Day | Valentine's Day, Glimmer | red, pink, white; WLED "Colortwinkles" |
+| `st_patricks` | St. Patrick's Day | St. Patrick's Day, Glimmer | two greens and gold; WLED "Twinkle" |
+| `easter` | Easter | Easter, Glimmer | pastels; WLED "Colortwinkles" |
+| `july_4th` | July 4th | Independence Day, Sparkle | red, white, blue; WLED "Fireworks" |
+| `halloween` | Halloween | Halloween, Glimmer | orange, purple, green; WLED "Halloween" |
+| `thanksgiving` | Thanksgiving | Thanksgiving, Glimmer | orange, gold, brown; WLED "Candle" |
+| `game_day` | Game Day | your first team colour | your team colours; WLED "Running" |
+
+```yaml
+action: ool.apply_theme
+data:
+  theme: halloween        # a key, a name, or "today"
+  include_ool: true
+  include_other_lights: true
+  brightness: 80          # percent, for the other lights
+```
+
+Colours are spread round-robin over the other lights. A WLED effect is set only if that light's effect list has it. **Game Day team colours** (options page 2) takes 1–4 colours, for example `navy, #ff6600`; empty means blue and orange. The service returns what it did.
+
+### Holiday theme sensor and auto holiday
+
+The **Holiday theme** sensor shows today's theme from a built-in calendar, or `none`:
+
+| Dates | Theme |
+|---|---|
+| Dec 31 – Jan 1 | New Year |
+| Feb 7 – 14 | Valentine's Day |
+| Mar 10 – 17 | St. Patrick's Day |
+| The week before Easter, through Easter Sunday | Easter |
+| Jul 1 – 4 | July 4th |
+| October | Halloween |
+| The week before Thanksgiving, through Thanksgiving (US) | Thanksgiving |
+| The day after Thanksgiving – Dec 30 | Christmas |
+
+**Auto holiday theme** (off by default) makes show steps that say `holiday_theme: true`, and `apply_theme` with `theme: today`, use that theme, so one scheduled show follows the calendar. With it off, `holiday_theme` steps use Christmas LightShow.
+
+### Sync other lights to music
+
+The **Sync other lights to music** switch (off by default) pulses the Hue and WLED lights in tempo while an OOL song plays and puts them back when the music stops or the switch is turned off. The hub does not report the beat, so this is **tempo-matched, not beat-locked**: each song has an estimated BPM (in `extras.SONG_BPM_ESTIMATED`; the values are estimates) and the pulse runs on whole beats. Hue lights get at most one update a second each (and about 8 a second in total, the Hue bridge guideline); WLED at most two a second. With no lights configured the switch does nothing. The pulse starts when Home Assistant sees the song play, which can be up to one poll (30 s) late if the song was started from the phone app.
+
+### Countdowns
+
+`ool.run_countdown` builds a show from a target time:
+
+```yaml
+action: ool.run_countdown
+data:
+  target: "2026-12-31 23:59:59"   # local time, up to 1 h 50 min away
+  name: New Year
+  theme: Gold
+  effect: Sparkle
+  final_theme: Colour Frenzy
+  song: 1                          # optional, 1-12; refused during quiet hours
+  hold_seconds: 120
+```
+
+It holds the start look, counts the last 10 seconds down one colour per second, shows the final look at the target, optionally plays a song, then restores the earlier state. Targets in the past or more than 1 h 50 min away are refused; start it from an automation shortly before. Ready-made shows: **Christmas morning** (07:00 on Dec 25, in `shows/christmas_morning.yaml`) and a custom-date template in `examples/ool_shows/custom_countdown.yaml`; the blueprint `countdown_to_date.yaml` runs a countdown for any date.
+
+### Quiet hours
+
+Set **Quiet hours start** and **end** (both or neither; the window can cross midnight). During quiet hours any play or resume frame is refused, whether it comes from the speaker entity, a service, a show or a countdown; pause and volume still work and lights are unaffected. The Holiday theme sensor's `quiet_hours_now` attribute shows whether quiet hours apply.
+
+### Smarter schedules (examples, all disabled)
+
+`examples/automations.yaml` adds: run the show only when someone is home, stop it in rain or high wind, switch to a calmer theme after 10 PM, pause music at the start of quiet hours, Christmas morning, today's holiday theme at dusk, and Game Day. The blueprint `smart_show_schedule.yaml` combines presence, weather, maximum wind and a late-hour cut-off for any show. All use `initial_state: false`; turn on only what you want.
+
+### xLights / FPP bridge
+
+Optional and **off by default** (options page 3). Home Assistant listens for **DDP** (UDP 4048) or **E1.31 / sACN** (UDP 5568, one universe) and turns three channels into the whole display's colour.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Protocol | DDP | DDP or E1.31 |
+| Port | 4048 / 5568 | UDP port to listen on |
+| Universe | 1 | E1.31 only |
+| Start channel | 1 | First of three channels: R, G, B. Brightness is the brightest of the three |
+| Power channel | 0 (off) | If set, a value below 128 turns the lights off |
+| Theme channel | 0 (off) | If set, a value 1–44 selects that theme (value − 1); 0 means use RGB |
+| Restore | on | Put the earlier look back when the sender stops |
+
+How it behaves: the first packet opens one held session with the hub; only changes are sent, at most **4 a second**, and only the latest value counts (frames in between are dropped). When the sender is quiet for 5 seconds, or anything else in Home Assistant needs the hub, the session ends and (with Restore on) the earlier look comes back. DDP query/status packets and E1.31 preview or other universes are ignored. Counters are in the Holiday theme sensor's `bridge` attribute.
+
+**Adding OOL to xLights:** in **Controllers** add an Ethernet controller, protocol **DDP** (or E1.31 with your universe), IP = your Home Assistant host, 3 channels. In the **Layout** add a single-node model (for example a **Single Line** with 1 node, or a custom 1×1 model), string type **RGB**, start channel = that controller's channel 1. Sequence it like any one-pixel prop. **FPP:** add an output of type DDP or E1.31 to the Home Assistant IP with 3 channels, mapped to the same model.
+
+**Limits:** it is one colour for the whole display (the hub cannot address sets), changes are slow (4 a second at most, with the lights' own fade), there is no audio sync from xLights, and the phone app cannot connect while a session is open. Docker installs must publish the UDP port (for example `-p 4048:4048/udp`) or use host networking. `tools/ool_bridge_send.py` sends a short red/green/blue test.
+
+### Siri and Apple Home scenes
+
+`examples/homekit_scenes.yaml` has five scripts with short names for Siri: **Start Light Show**, **Party Mode**, **Movie Night**, **Holiday Theme** and **Stop Show**. Copy them into `scripts.yaml`, reload scripts, and expose them through your HomeKit Bridge (see below). In Apple Home they appear as switches; "Hey Siri, turn on Party Mode" runs the script. Start Light Show and Party Mode set volume 19 and start a song (refused during quiet hours; the lights still change), Movie Night stops music and dims to a steady warm white, Holiday Theme applies today's theme (Christmas LightShow when there is none), and Stop Show stops a show with restore and pauses music while leaving the lights on.
+
 ## Compatibility by hub generation
 
 The integration talks to the Ethernet / Wi-Fi ESP32 hubs over TCP 8087. Generation is inferred from the firmware version string and the radio-version byte in `a6 02`.
@@ -305,7 +413,7 @@ An arrival-based automation is not included; it needs a real presence sensor or 
 
 ## HomeKit Bridge
 
-Use Home Assistant's built-in **HomeKit Bridge** integration and include only the Orchestra of Lights entities (the light, effect style, speaker play/pause, and any script or helper switches you create for "show on", "music show", "all off", or a favorite theme). Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
+Use Home Assistant's built-in **HomeKit Bridge** integration and include only the Orchestra of Lights entities (the light, effect style, speaker play/pause, and any script or helper switches you create, such as the 0.5.0 Siri scenes). Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
 
 Apple Home will show an uncertified-accessory warning; that is expected. Add the accessory anyway and pick a room.
 
@@ -317,6 +425,34 @@ HomeKit needs two things between Home Assistant and your Apple devices:
 On **Home Assistant OS** and on installs that use **host networking**, this usually just works. If Home Assistant is in a container that sits behind NAT (common on some macOS and Windows Docker setups) or on a **different VLAN** from the Apple devices, mDNS may not cross that boundary. In those cases use an mDNS reflector or repeater (for example Avahi, a router or access-point mDNS helper, or a similar tool) and publish port 21063 so it is reachable from the Apple network.
 
 Pair from the Home app on a network that can see the bridge: **+** → **Add Accessory** → scan or enter the pairing code Home Assistant shows. That code is a secret; do not commit it.
+
+### Keeping the bridge's list up to date (no re-pairing)
+
+Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the bridge, keeps its accessory ids, and Apple Home shows the new accessories within a minute or so. Two ways to have new OOL features appear automatically:
+
+- **Bridge set up in YAML:** use globs instead of a fixed list. Every entity id of this integration starts with the device name (`orchestra_of_lights_hub` by default):
+
+  ```yaml
+  homekit:
+    - name: Orchestra of Lights
+      port: 21063
+      mode: bridge
+      filter:
+        include_entity_globs:
+          - "*.orchestra_of_lights_hub*"
+          - "script.ool_*"
+          - "scene.ool_*"
+        exclude_entities:      # never expose the danger zone (these buttons are disabled, but stay safe)
+          - switch.orchestra_of_lights_hub_danger_zone_unlocked
+          - button.orchestra_of_lights_hub_start_pairing_mode
+          - button.orchestra_of_lights_hub_scan_and_bind_all
+          - button.orchestra_of_lights_hub_reset_all_lights
+  ```
+
+  Then run **HomeKit: Reload** (`homekit.reload`). Keep the same `name` and `port`, or Home Assistant creates a new bridge that needs a new pairing. An entity listed in `exclude_entities` wins over a glob. Entities with an entity category (diagnostic sensors and the like) are included too when a glob matches them; HomeKit skips types it cannot show.
+- **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to every entity of this integration plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds the danger-zone switch or anything named like pairing, unpairing, reset, password or Wi-Fi, keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
+
+HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. A default OOL install is about 30 entities plus your scripts. If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
 
 ### Optional advanced example: republishing mDNS from a NAT container
 

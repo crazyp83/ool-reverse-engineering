@@ -23,6 +23,10 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Flash a colour or theme for doorbells, arrivals or alerts and put the previous look back (`ool.flash`, rate limited)
 - Run timed light shows from YAML/JSON (`ool.run_show`), including a built-in demo and a New Year's countdown
 - Switch individual sets with optional smart plugs, and power-cycle a stuck hub with an optional watchdog (off by default)
+- Apply holiday themes (Christmas through Thanksgiving, plus Game Day in your team colours) to the display and to optional Hue/WLED lights, with a Holiday theme sensor and an optional auto-holiday mode
+- Pulse Hue/WLED lights in tempo with OOL songs (off by default), run countdowns to any time (`ool.run_countdown`), and block music during quiet hours
+- Take a whole-display colour from xLights or FPP over DDP or E1.31 (off by default; one colour, at most 4 changes a second)
+- Siri / Apple Home scenes (Start Light Show, Party Mode, Movie Night, Holiday Theme, Stop Show), and a HomeKit Bridge list that follows new entities without re-pairing
 
 Internet access is not required for day-to-day control. Optionally blocking the hub's internet access — with whatever firewall, parental-control, or DNS tool you already use — is a reasonable hardening step; local control keeps working.
 
@@ -40,7 +44,7 @@ This works on Home Assistant OS, Supervised, Container, and Core. The usual path
 
 The Home Assistant host must be able to open **TCP port 8087** to the hub. That is typically the same LAN or VLAN; if they are on different segments, allow that port between them. A DHCP reservation in your router (any brand) keeps the address stable, but it is not required if you use a hostname that already stays current.
 
-You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, a Show select, flash and show services, optional per-set plug switches and hub watchdog, and optional HomeKit exposure. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
+You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, a Show select, flash, show, theme and countdown services, a Holiday theme sensor, optional Hue/WLED music sync, an optional xLights/FPP bridge, optional per-set plug switches and hub watchdog, and optional HomeKit exposure with Siri scenes. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
 
 The declared HACS minimum is Home Assistant **2026.3.0**, which is the version that loads brand images from `custom_components/ool/brand/`.
 
@@ -66,8 +70,8 @@ The declared HACS minimum is Home Assistant **2026.3.0**, which is the version t
 | [docs/pairing.md](docs/pairing.md) | Device list, scan, bind, unbind, reset |
 | [docs/network-and-cloud.md](docs/network-and-cloud.md) | Cloud endpoints, OTA, MQTT, isolating the hub |
 | [docs/ool-user-guide.md](docs/ool-user-guide.md) | Official-app setup, password, finding the hub, themes, songs, and official links |
-| [docs/home-assistant.md](docs/home-assistant.md) | Install (all HA install types), entities, services, automations, HomeKit, troubleshooting |
-| [docs/custom-functions.md](docs/custom-functions.md) | Can sets be addressed one by one (no), workarounds, and the designs behind flashes, shows, plugs and the watchdog |
+| [docs/home-assistant.md](docs/home-assistant.md) | Install (all HA install types), entities, services, themes, music sync, countdowns, quiet hours, xLights/FPP bridge, automations, HomeKit and Siri scenes, troubleshooting |
+| [docs/custom-functions.md](docs/custom-functions.md) | Can sets be addressed one by one (no), workarounds, and the designs behind flashes, shows, plugs, the watchdog, themes, music sync and the xLights bridge |
 | [docs/radio-plan.md](docs/radio-plan.md) | Parked RF work, gear list, sniffer sketch |
 | [docs/findings-log.md](docs/findings-log.md) | Dated log of discoveries and incidents |
 | [docs/roadmap.md](docs/roadmap.md) | Open items and the path toward HACS / HA Core |
