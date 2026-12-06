@@ -207,8 +207,8 @@ scan_and_bind_all:
   fields:
     timeout:
       name: Scan timeout
-      description: Seconds to wait for the scan to return a device list. Default 30, range 5-120.
-      default: 30
+      description: Seconds to wait for the scan to return a device list. Default 26 (the app requests the list after about 26 seconds; the hub listens for 20). Range 5-120.
+      default: 26
       selector:
         number:
           min: 5

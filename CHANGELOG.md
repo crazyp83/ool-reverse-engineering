@@ -2,6 +2,12 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.3.1 — 2026-12-06
+
+- Pairing scan now matches the official app: after `a5 ff` the client waits through the hub's RF listen window (default 26 seconds; the hub listens for about 20), then requests the device list with `a5 00 01`. The real hub does not push a list on its own after a scan.
+- `start_pairing_scan` and `scan_and_bind_all` both use that wait-then-list flow.
+- Fake-hub tests cover the listen window, an early unsolicited list, bind-all, already-paired, and older-firmware one-by-one bind.
+
 ## 0.3.0 — 2026-12-06
 
 - Paired-device sensor and a refresh button (read-only `a5 00 01` list, polled every 10 minutes).

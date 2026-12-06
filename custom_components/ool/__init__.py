@@ -367,7 +367,7 @@ async def _async_scan_and_bind_all(call: ServiceCall) -> dict:
     """Scan, then bind every unbound device the scan found, in list order (OnScanClicked + OnBinAllClicked2)."""
     c = _coordinator(call.hass)
     permit = c.danger.permit(call.data.get("confirm"))
-    wait = call.data.get("timeout", 30)
+    wait = call.data.get("timeout", 26)
     try:
         raw = await c.client.async_scan_and_bind_all(permit, wait)
     except OOLError as err:
@@ -457,7 +457,7 @@ _SERVICES = {
     SERVICE_REFRESH_DEVICES: (_async_refresh_devices, vol.Schema({}), SupportsResponse.OPTIONAL),
     SERVICE_START_PAIRING_SCAN: (_async_start_pairing_scan, vol.Schema({**_CONFIRM}), SupportsResponse.OPTIONAL),
     SERVICE_SCAN_AND_BIND_ALL: (_async_scan_and_bind_all, vol.Schema({
-        vol.Optional("timeout", default=30): vol.All(vol.Coerce(float), vol.Range(min=5, max=120)),
+        vol.Optional("timeout", default=26): vol.All(vol.Coerce(float), vol.Range(min=5, max=120)),
         **_CONFIRM}), SupportsResponse.OPTIONAL),
     SERVICE_BIND_DEVICE: (_async_bind, vol.Schema({
         vol.Required("device"): vol.Any(list, cv.string), vol.Optional("group"): vol.All(vol.Coerce(int), vol.Range(min=0, max=65535)),

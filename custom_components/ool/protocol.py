@@ -148,6 +148,7 @@ def guard(body: bytes, permit: "DangerPermit | None" = None) -> None:
 
 
 PASSWORD_MIN, PASSWORD_MAX = 6, 10
+SCAN_LISTEN_SECONDS = 26.0  # HomeActivity message 35: g() at T2==97 (~97*260 ms); hub listens 20 s
 
 
 def frame(body: bytes) -> bytes:
@@ -651,29 +652,46 @@ class OOLClient:
         return await self._session_op(self._read_devices, attempts)
 
     # ---------------------------------------------------------------- danger zone operations
-    async def async_scan(self, permit: DangerPermit | None, wait: float = 30.0) -> tuple[OOLDevices, bool]:
-        """Mirror HomeActivity.OnScanClicked: if Bluetooth audio is on turn it off, then a5 ff and wait
-        for the a5 00 list. Returns (devices, bluetooth_was_on)."""
+    async def _scan_then_list(self, s: _Session, permit: DangerPermit | None, wait: float) -> tuple[OOLDevices, bool]:
+        """OnScanClicked + E() + message 35: BT off if on, a5 ff, listen, then MyApp.g() (a5 00 01).
+
+        The real hub does not push a device list when the scan finishes (firmware listen window
+        is 20 s; the app requests the list at ~26 s). An unsolicited list is kept as a fallback
+        if the explicit list request is unanswered.
+        """
+        wait = max(0.3, min(120.0, float(wait)))
+        await s.send(body_status())
+        raw = await s.wait_for(lambda f: parse_status(f) is not None, 2.0)
+        st = parse_status(raw) if raw else None
+        bt_was_on = bool(st and st.bt_on)
+        if bt_was_on:
+            await s.send(body_bluetooth(False))
+            await asyncio.sleep(0.2)
+        await s.drain(0.1)
+        await s.send(body_scan(), permit)
+        loop = asyncio.get_running_loop()
+        end = loop.time() + wait
+        early: OOLDevices | None = None
+        while loop.time() < end:
+            raw = await s.wait_for(lambda f: parse_device_list(f) is not None, 0.7)
+            if raw is not None:
+                early = parse_device_list(raw)
+            else:
+                await s.send(body_keepalive())
+        try:
+            return await self._read_devices(s), bt_was_on
+        except OOLConnectionError:
+            if early is not None:
+                return early, bt_was_on
+            raise OOLConnectionError("the scan did not return a device list in time")
+
+    async def async_scan(self, permit: DangerPermit | None, wait: float = SCAN_LISTEN_SECONDS) -> tuple[OOLDevices, bool]:
+        """Mirror HomeActivity.OnScanClicked: if Bluetooth audio is on turn it off, send a5 ff,
+        listen (default 26 s), then request the list with a5 00 01. Returns (devices, bluetooth_was_on)."""
         guard(body_scan(), permit)
 
         async def op(s: _Session):
-            await s.send(body_status())
-            raw = await s.wait_for(lambda f: parse_status(f) is not None, 2.0)
-            st = parse_status(raw) if raw else None
-            bt_was_on = bool(st and st.bt_on)
-            if bt_was_on:
-                await s.send(body_bluetooth(False))
-                await asyncio.sleep(0.2)
-            await s.drain(0.1)
-            await s.send(body_scan(), permit)
-            loop = asyncio.get_running_loop()
-            end = loop.time() + wait
-            while loop.time() < end:
-                raw = await s.wait_for(lambda f: parse_device_list(f) is not None, 0.7)
-                if raw is not None:
-                    return parse_device_list(raw), bt_was_on
-                await s.send(body_keepalive())
-            raise OOLConnectionError("the scan did not return a device list in time")
+            return await self._scan_then_list(s, permit, wait)
 
         return await self._session_op(op, 1)
 
@@ -708,40 +726,20 @@ class OOLClient:
         return await self._bind_or_unbind(permit, keys, group, False)
 
 
-    async def async_scan_and_bind_all(self, permit: DangerPermit | None, wait: float = 30.0) -> dict:
+    async def async_scan_and_bind_all(self, permit: DangerPermit | None, wait: float = SCAN_LISTEN_SECONDS) -> dict:
         """OnScanClicked then OnBinAllClicked2 (the post-reset 'find and bind' path).
 
         1. If Bluetooth audio is on, turn it off (the app does not turn it back on).
-        2. Send a5 ff and wait for the a5 00 list (optional timeout, default 30 s).
+        2. Send a5 ff, listen (default 26 s, hub RF window is 20 s), then request a5 00 01.
         3. Collect unbound keys in list order. Already-paired devices are left alone.
         4. Firmware > 5.6.3: one a5 01 with every unbound key. Firmware <= 5.6.3 and
            at most 5 keys: bind the first, settle, then the rest (as the app's Y3 loop does).
         5. Settle 1.6 s and re-list (MyApp.g). Returns found/bound counts; no firmware or reset frames.
         """
         guard(body_scan(), permit)
-        wait = max(5.0, min(120.0, float(wait)))
 
         async def op(s: _Session):
-            await s.send(body_status())
-            raw = await s.wait_for(lambda f: parse_status(f) is not None, 2.0)
-            st = parse_status(raw) if raw else None
-            bt_was_on = bool(st and st.bt_on)
-            if bt_was_on:
-                await s.send(body_bluetooth(False))
-                await asyncio.sleep(0.2)
-            await s.drain(0.1)
-            await s.send(body_scan(), permit)
-            loop = asyncio.get_running_loop()
-            end = loop.time() + wait
-            scanned = None
-            while loop.time() < end:
-                raw = await s.wait_for(lambda f: parse_device_list(f) is not None, 0.7)
-                if raw is not None:
-                    scanned = parse_device_list(raw)
-                    break
-                await s.send(body_keepalive())
-            if scanned is None:
-                raise OOLConnectionError("the scan did not return a device list in time")
+            scanned, bt_was_on = await self._scan_then_list(s, permit, wait)
             unbound = [d["key"] for d in scanned.devices if not d["bound"]]
             already = len(scanned.bound)
             if not unbound:
