@@ -2,6 +2,12 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.3.2 — 2026-12-06
+
+- **Clock fix:** the hub clock sent at every connection (`aa 00 00 e1 HH MM SS sign hours`) now uses Home Assistant's configured time zone, read again for each session, instead of the process time zone. The offset therefore follows daylight saving time automatically (for example −5 in winter and −4 in summer for America/New_York), including when the HA container runs in UTC. Half-hour zones are rounded to whole hours, as the app does. The hub's daily timer fires on exact local hh:mm, so a wrong offset moved the timer.
+- **Music fix:** `aa 00 00 01 03` is **resume**, not stop. The app sends it when the play button is pressed after a pause, and the hub then reports `play_status` 3. The app and the hub have no stop frame. The integration now sends it to resume a paused speaker, reports status 3 as playing (sensor option `resumed`, was `stopped`), and maps `media_player.media_stop` to pause. Live-checked on a real hub (status values only); this corrects an earlier mislabel and agrees with the community project listed in the README.
+- New offline tests for the clock (winter, summer, both daylight-saving transitions, UTC, Berlin, half-hour zone, process zone different from the HA zone) and for the resume/pause frames.
+
 ## 0.3.1 — 2026-12-06
 
 - Pairing scan now matches the official app: after `a5 ff` the client waits through the hub's RF listen window (default 26 seconds; the hub listens for about 20), then requests the device list with `a5 00 01`. The real hub does not push a list on its own after a scan.
