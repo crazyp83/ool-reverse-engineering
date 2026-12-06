@@ -66,12 +66,28 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
             else:
                 names.append(self.coordinator.song_name(sid) or f"Song {sid + 1}")
                 numbers.append(sid + 1)
-        return {
+        unlocked = self.coordinator.songs_unlocked
+        silent = self.coordinator.silent_devices()
+        attrs = {
             "playlist": [n for n in names if n],
             "playlist_slots": names,
             "playlist_song_numbers": numbers,
-            "op2_songs": "available" if self.coordinator.songs_unlocked else "hidden",
+            "op2_songs": "available" if unlocked else "hidden",
+            "op2_audio_devices": self.coordinator.op2_audio_devices,
+            "original6_audio_devices": self.coordinator.original6_audio_devices,
         }
+        # Keep source_list names short for HomeKit; explain songs 7-12 here.
+        if unlocked:
+            attrs["op2_speakers_only_songs"] = [
+                name for sid, name in self.coordinator.visible_songs.items() if sid >= 6
+            ]
+            attrs["op2_speakers_only_note"] = (
+                "Songs 7–12 play only on Operation 2 speakers and projectors. "
+                "Previous-generation speakers and projectors are silent, and older lights glow warm white."
+            )
+        if silent:
+            attrs["silent_devices"] = silent
+        return attrs
 
     async def async_media_play(self) -> None:
         # Paused: send the app's resume frame (aa 00 00 01 03). Otherwise start the last song id.

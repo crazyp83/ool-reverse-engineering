@@ -429,12 +429,16 @@ def classify_hub(version: str | None, radio_version: int | None) -> dict:
     if radio is not None and radio < 3:
         untested = True
     playlist12 = supports_playlist12(version, radio)
+    # Official rule: songs 7-12 need a 2024-2025 or Op. 2 hub. That is the V2
+    # firmware line (5.7.2+), independent of the tighter 12-slot playlist gate.
+    supports_op2_songs = generation_id not in ("tower", "2023")
     return {
         "generation": generation,
         "generation_id": generation_id,
         "untested": untested,
         "playlist_slots": 12 if playlist12 else 6,
         "supports_playlist12": playlist12,
+        "supports_op2_songs": supports_op2_songs,
         "max_tcp_clients": max_clients,
         "firmware_update_frame": update_frame,
         "radio_version": radio,

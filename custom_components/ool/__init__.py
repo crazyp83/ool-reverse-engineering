@@ -20,7 +20,7 @@ from .const import (
     PASSWORD_MIN_LEN, PLAY_STATUS, SCAN_INTERVAL_SECONDS, SERVICE_BIND_DEVICE, SERVICE_REFRESH_DEVICES,
     SERVICE_RESET_ALL_LIGHTS, SERVICE_SET_HUB_PASSWORD, SERVICE_START_PAIRING_SCAN, SERVICE_UNBIND_DEVICE,
     SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH,
-    op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
+    audio_devices, op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
     DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
     body_playlist, classify_hub)
@@ -114,21 +114,22 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self.devices: OOLDevices | None = None
         self.devices_updated: datetime | None = None
         self.devices_error: str | None = None
+        self._compat_event_key: int | None = None  # play_index already announced as silent-on-some
 
     def _emit_events(self, new: OOLState) -> None:
         """Fire ool_event when power or music status changes (also usable as triggers)."""
         old = self.data
-        if old is None:
-            return
-        if old.on != new.on:
-            self.hass.bus.async_fire("ool_event", {"type": "power", "on": new.on, "host": self.client.host})
-        if old.play_status != new.play_status:
-            self.hass.bus.async_fire("ool_event", {
-                "type": "music",
-                "status": PLAY_STATUS.get(new.play_status, str(new.play_status)),
-                "song_index": new.play_index,
-                "host": self.client.host,
-            })
+        if old is not None:
+            if old.on != new.on:
+                self.hass.bus.async_fire("ool_event", {"type": "power", "on": new.on, "host": self.client.host})
+            if old.play_status != new.play_status:
+                self.hass.bus.async_fire("ool_event", {
+                    "type": "music",
+                    "status": PLAY_STATUS.get(new.play_status, str(new.play_status)),
+                    "song_index": new.play_index,
+                    "host": self.client.host,
+                })
+        self._maybe_compat_event(new)
 
     async def _async_update_data(self) -> OOLState:
         try:
@@ -165,29 +166,76 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self.devices_updated = dt_util.utcnow()
         self.devices_error = None
         self.async_update_listeners()
+        if self.data is not None:
+            self._maybe_compat_event(self.data)
 
     @property
     def show_all_songs(self) -> bool:
         return bool(self.config_entry.options.get(CONF_SHOW_ALL_SONGS, False))
 
     @property
+    def hub_allows_op2_songs(self) -> bool:
+        """2024-2025 / Op. 2 hubs (V2 firmware). 2023 and Tower hubs are capped at 6 songs."""
+        return bool(self.hub_info.get("supports_op2_songs", True))
+
+    @property
     def songs_unlocked(self) -> bool:
-        """Songs 7-12 are offered when an Op. 2-capable device is paired, or the override is on."""
-        return songs_unlocked(self.devices, self.show_all_songs)
+        """Songs 7-12 are offered when an Op. 2 speaker/projector is paired, or the override is on, and the hub is eligible."""
+        return songs_unlocked(self.devices, self.show_all_songs, self.hub_allows_op2_songs)
 
     @property
     def visible_songs(self) -> dict[int, str]:
-        return visible_songs(self.devices, self.show_all_songs)
+        return visible_songs(self.devices, self.show_all_songs, self.hub_allows_op2_songs)
 
     def song_name(self, sid: int) -> str | None:
-        return song_display_name(sid, self.devices, self.show_all_songs)
+        return song_display_name(sid, self.devices, self.show_all_songs, self.hub_allows_op2_songs)
 
     def require_playable_song(self, sid: int) -> None:
         """Raise if sid is not a song this hub should be asked to play."""
         if sid not in SONGS:
             raise ServiceValidationError(f"Unknown song id {sid}")
         if sid >= 6 and not self.songs_unlocked:
-            raise ServiceValidationError(op2_song_blocked_message())
+            raise ServiceValidationError(op2_song_blocked_message(hub_allows=self.hub_allows_op2_songs))
+
+    @property
+    def op2_audio_devices(self) -> list[dict]:
+        return audio_devices(self.devices, "op2")
+
+    @property
+    def original6_audio_devices(self) -> list[dict]:
+        return audio_devices(self.devices, "original6")
+
+    def silent_devices(self, play_index: int | None = None, play_status: int | None = None) -> list[dict]:
+        """Original-6 speakers/projectors that stay silent while a song 7-12 is playing or paused."""
+        if self.data is None and play_index is None:
+            return []
+        idx = self.data.play_index if play_index is None else play_index
+        status = self.data.play_status if play_status is None else play_status
+        if idx < 6 or status not in (1, 2, 3):
+            return []
+        return self.original6_audio_devices
+
+    def _maybe_compat_event(self, new) -> None:
+        """Fire song_not_supported_on_some_speakers once per play of a song 7-12."""
+        if new.play_status == 0 or new.play_index < 6:
+            self._compat_event_key = None
+            return
+        if new.play_status not in (1, 3):
+            return  # paused: keep the key so resume does not fire again
+        silent = audio_devices(self.devices, "original6")
+        if not silent:
+            return  # device list may arrive later; leave the key unset
+        if self._compat_event_key == new.play_index:
+            return
+        self._compat_event_key = new.play_index
+        self.hass.bus.async_fire("ool_event", {
+            "type": "song_not_supported_on_some_speakers",
+            "song_index": new.play_index,
+            "song_number": new.play_index + 1,
+            "song": SONGS.get(new.play_index, f"Song {new.play_index + 1}"),
+            "silent_devices": silent,
+            "host": self.client.host,
+        })
 
     @property
     def hub_info(self) -> dict:

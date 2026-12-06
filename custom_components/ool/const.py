@@ -49,51 +49,25 @@ PLAY_STATUS: dict[int, str] = {0: "idle", 1: "playing", 2: "paused", 3: "resumed
 EMPTY_SLOT = 255
 EMPTY_OPTION = "Empty"
 UNAVAILABLE_OP2 = "Unavailable (Op.2 song)"
-# Product ids that unlock songs 7-12 in the official app (HomeActivity.B()):
+# Product ids that unlock songs 7-12 in the official app (HomeActivity.B()), all audio-capable:
 # Virtuoso Speaker, Merry Moves Projection Set, Speaker Op. 2, Premium Speaker, and unnamed 53.
-OP2_UNLOCK_IDS = frozenset({32, 45, 46, 47, 53})
+OP2_AUDIO_IDS = frozenset({32, 45, 46, 47, 53})
+OP2_UNLOCK_IDS = OP2_AUDIO_IDS  # alias used by the official-app gate
+# Legacy speakers and projection sets: they play only the original six songs
+# and are silent (lights glow warm white) during songs 7-12.
+ORIGINAL6_AUDIO_IDS = frozenset({
+    2,  # Speaker
+    3,  # Lightshow Box (confirmed silent on ids 6-11)
+    4,  # Projection Set of 5
+    5,  # Projection Set of 3
+})
+CLASS_OP2_AUDIO = "op2_audio"
+CLASS_ORIGINAL6_AUDIO = "original6_audio"
+CLASS_OP2_LIGHT = "op2_light"
+CLASS_LEGACY_LIGHT = "legacy_light"
 SONGS_GEN1: dict[int, str] = {k: v for k, v in SONGS.items() if k < 6}
 PLAYLIST_OPTIONS = [EMPTY_OPTION] + list(SONGS.values())  # all 12; entities narrow this at runtime
 CONF_SHOW_ALL_SONGS = "show_all_songs"
-
-def devices_unlock_op2(devices) -> bool:
-    """True if the paired-device list contains a product id that unlocks 12 songs in the app."""
-    if devices is None:
-        return False
-    rows = devices.devices if hasattr(devices, "devices") else devices
-    for item in rows or []:
-        try:
-            pid = int(item.get("product_id", -1))
-        except (TypeError, ValueError, AttributeError):
-            continue
-        if pid in OP2_UNLOCK_IDS:
-            return True
-    return False
-
-
-def songs_unlocked(devices, show_all: bool = False) -> bool:
-    """True when songs 7-12 should be offered (override, or an Op. 2-capable device is paired)."""
-    return bool(show_all) or devices_unlock_op2(devices)
-
-
-def visible_songs(devices, show_all: bool = False) -> dict[int, str]:
-    return dict(SONGS) if songs_unlocked(devices, show_all) else dict(SONGS_GEN1)
-
-
-def song_display_name(sid: int, devices, show_all: bool = False) -> str | None:
-    """Label for a song id in the current playlist / source. Empty slots are None."""
-    if sid == EMPTY_SLOT:
-        return None
-    if sid in SONGS and sid >= 6 and not songs_unlocked(devices, show_all):
-        return UNAVAILABLE_OP2
-    return SONGS.get(sid, f"Song {sid + 1}")
-
-
-def op2_song_blocked_message() -> str:
-    return (
-        "Songs 7–12 need an Operation 2 speaker (or turn on “Show all 12 songs” "
-        "in the integration options). A first-generation Lightshow Box is silent on those tracks."
-    )
 
 # ---- Danger zone / pairing
 DANGER_UNLOCK_SECONDS = 120          # the Danger zone switch relocks itself after this long
@@ -178,3 +152,110 @@ PRODUCT_NAMES: dict[int, str] = {
     162: "48\" Snowman",
     163: "36\" Gift Stack",
 }
+
+
+def _device_rows(devices, *, bound_only: bool = True) -> list:
+    if devices is None:
+        return []
+    rows = devices.devices if hasattr(devices, "devices") else devices
+    out = []
+    for item in rows or []:
+        if not isinstance(item, dict):
+            continue
+        if bound_only and item.get("bound") is False:
+            continue
+        out.append(item)
+    return out
+
+
+def _product_id(item: dict) -> int | None:
+    try:
+        return int(item.get("product_id", -1))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def classify_product(pid: int) -> str:
+    """Classify a product id as Op. 2 audio, original-6 audio, or a light."""
+    if pid in OP2_AUDIO_IDS:
+        return CLASS_OP2_AUDIO
+    if pid in ORIGINAL6_AUDIO_IDS:
+        return CLASS_ORIGINAL6_AUDIO
+    name = PRODUCT_NAMES.get(pid, "")
+    if "Op. 2" in name or (22 <= pid <= 54):
+        return CLASS_OP2_LIGHT
+    return CLASS_LEGACY_LIGHT
+
+
+def device_ref(item: dict) -> dict:
+    """Slot number and type name, for media_player attributes."""
+    pid = _product_id(item)
+    typ = item.get("type") or (PRODUCT_NAMES.get(pid, f"Unknown ({pid})") if pid is not None else "Unknown")
+    return {"slot": item.get("slot"), "type": typ}
+
+
+def audio_devices(devices, kind: str) -> list[dict]:
+    """kind is 'op2' or 'original6'. Bound devices only."""
+    ids = OP2_AUDIO_IDS if kind == "op2" else ORIGINAL6_AUDIO_IDS
+    return [device_ref(item) for item in _device_rows(devices) if _product_id(item) in ids]
+
+
+def devices_unlock_op2(devices) -> bool:
+    """True if a bound Op. 2 speaker or projector is in the paired-device list."""
+    return bool(audio_devices(devices, "op2"))
+
+
+def songs_unlocked(devices, show_all: bool = False, hub_allows: bool = True) -> bool:
+    """True when songs 7-12 should be offered.
+
+    Requires a 2024-2025 or Operation 2 hub (hub_allows). Then either an
+    Op. 2 speaker/projector is paired, or the Show all 12 songs override is on.
+    An old hub is capped at 6 even with the override.
+    """
+    if not hub_allows:
+        return False
+    return bool(show_all) or devices_unlock_op2(devices)
+
+
+def visible_songs(devices, show_all: bool = False, hub_allows: bool = True) -> dict[int, str]:
+    """Official short names (HomeKit-safe). Songs 7-12 are listed only when unlocked."""
+    return dict(SONGS) if songs_unlocked(devices, show_all, hub_allows) else dict(SONGS_GEN1)
+
+
+def song_display_name(sid: int, devices, show_all: bool = False, hub_allows: bool = True) -> str | None:
+    """Label for a song id in the current playlist / source. Empty slots are None.
+
+    Source names stay short (no 'Op.2 speakers only' suffix) so HomeKit stays clean.
+    """
+    if sid == EMPTY_SLOT:
+        return None
+    if sid in SONGS and sid >= 6 and not songs_unlocked(devices, show_all, hub_allows):
+        return UNAVAILABLE_OP2
+    return SONGS.get(sid, f"Song {sid + 1}")
+
+
+def op2_song_blocked_message(*, hub_allows: bool = True) -> str:
+    if not hub_allows:
+        return (
+            "Songs 7–12 need a 2024–2025 or Operation 2 hub. "
+            "This hub generation can only play the original six songs."
+        )
+    return (
+        "Songs 7–12 need an Operation 2 speaker or projector (Universal Virtuoso "
+        "Speaker or Merry Moves Spotlight Set), or turn on “Show all 12 songs” "
+        "in the integration options. Previous-generation speakers and projectors "
+        "are silent on those tracks."
+    )
+
+
+def should_fire_compat_event(old_status: int | None, old_index: int | None,
+                             new_status: int, new_index: int, silent: list) -> bool:
+    """True once per new play of a song 7-12 when original-6 audio devices are paired.
+
+    Does not fire on pause/resume of the same track, or on later polls of the same play.
+    """
+    if not silent or new_index < 6 or new_status not in (1, 3):
+        return False
+    if old_status not in (1, 2, 3):
+        return True
+    return old_index != new_index
