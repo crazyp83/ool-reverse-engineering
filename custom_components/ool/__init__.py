@@ -1,7 +1,9 @@
 """Gemmy Orchestra of Lights (OOL) integration (local polling, connect-per-operation)."""
 from __future__ import annotations
 
+import asyncio
 import logging
+from pathlib import Path
 from time import monotonic  # NOT "import time": the package has a time.py platform that shadows it
 from datetime import datetime, timedelta
 
@@ -20,10 +22,14 @@ from .const import (
     PASSWORD_MIN_LEN, PLAY_STATUS, SCAN_INTERVAL_SECONDS, SERVICE_BIND_DEVICE, SERVICE_REFRESH_DEVICES,
     SERVICE_RESET_ALL_LIGHTS, SERVICE_SET_HUB_PASSWORD, SERVICE_START_PAIRING_SCAN, SERVICE_UNBIND_DEVICE,
     SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH,
+    CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_COOLDOWN, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS,
+    DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS, SERVICE_FLASH, SERVICE_LIST_SHOWS, SERVICE_RUN_SHOW,
+    SERVICE_STOP_SHOW, SHOWS_DIR, WATCHDOG_OFF_SECONDS,
     audio_devices, op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
     DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
     body_playlist, classify_hub)
+from . import engine as eng
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.MEDIA_PLAYER, Platform.SENSOR, Platform.SWITCH, Platform.TIME]
@@ -115,6 +121,75 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self.devices_updated: datetime | None = None
         self.devices_error: str | None = None
         self._compat_event_key: int | None = None  # play_index already announced as silent-on-some
+        # 0.4.0: every hub write goes through this queue (shows and flashes hold it exclusively)
+        self.queue = eng.HubQueue(client, on_state=self._on_queue_state, emit=self.emit_event)
+        self.flashes = eng.FlashManager(self.queue)
+        self.shows: dict[str, eng.Show] = {}
+        self.show_errors: list[str] = []
+        self.last_show_result: dict | None = None
+        opts = entry.options
+        power = opts.get(CONF_HUB_POWER_SWITCH) or None
+        self.watchdog = eng.Watchdog(
+            switch=self._power_switch_fn(power) if power else None,
+            enabled=bool(opts.get(CONF_WATCHDOG_ENABLED, False)),
+            threshold=int(opts.get(CONF_WATCHDOG_POLLS, DEFAULT_WATCHDOG_POLLS)),
+            cooldown=60.0 * float(opts.get(CONF_WATCHDOG_COOLDOWN, DEFAULT_WATCHDOG_COOLDOWN_MINUTES)),
+            off_seconds=WATCHDOG_OFF_SECONDS, emit=self.emit_event,
+            wall=lambda: dt_util.now().isoformat(timespec="seconds"))
+        self.hub_power_switch = power
+        self.sets: dict[str, str] = {}
+        try:
+            self.sets = eng.parse_set_map(opts.get(CONF_SETS))
+        except eng.ShowError as err:
+            _LOGGER.warning("OOL sets option ignored: %s", err)
+
+    def _power_switch_fn(self, entity_id: str):
+        async def _switch(on: bool) -> None:
+            await self.hass.services.async_call(
+                "homeassistant", "turn_on" if on else "turn_off", {"entity_id": entity_id}, blocking=True)
+        return _switch
+
+    @callback
+    def emit_event(self, kind: str, data: dict) -> None:
+        self.hass.bus.async_fire("ool_event", {"type": kind, **data, "host": self.client.host})
+        self.async_update_listeners()
+
+    @callback
+    def _on_queue_state(self, state: OOLState) -> None:
+        self._failures = 0
+        self.watchdog.record_success()
+        self._emit_events(state)
+        self.async_set_updated_data(state)
+
+    # ---- shows
+    def show_dirs(self) -> list[tuple[Path, str]]:
+        return [(Path(__file__).parent / "shows", "built-in"), (Path(self.hass.config.path(SHOWS_DIR)), "config")]
+
+    async def async_load_shows(self) -> dict[str, eng.Show]:
+        shows, errors = await self.hass.async_add_executor_job(eng.load_show_files, self.show_dirs())
+        self.shows, self.show_errors = shows, errors
+        for err in errors:
+            _LOGGER.warning("OOL show file skipped: %s", err)
+        self.async_update_listeners()
+        return shows
+
+    def song_playable(self, sid: int) -> tuple[bool, str | None]:
+        try:
+            self.require_playable_song(sid)
+        except ServiceValidationError as err:
+            return False, str(err)
+        return True, None
+
+    def start_show(self, show: eng.Show, restore: bool | None = None) -> eng.ShowRun:
+        run = self.queue.start_show(show, playable=self.song_playable, now_local=dt_util.now, restore=restore)
+
+        def _done(_fut) -> None:
+            self.last_show_result = {"show": show.name, **(run.result or {})}
+            self.last_show_result.pop("snapshot", None)
+            self.async_update_listeners()
+        run.task.add_done_callback(_done)
+        self.async_update_listeners()
+        return run
 
     def _emit_events(self, new: OOLState) -> None:
         """Fire ool_event when power or music status changes (also usable as triggers)."""
@@ -132,10 +207,14 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self._maybe_compat_event(new)
 
     async def _async_update_data(self) -> OOLState:
+        if self.data is not None and (self.queue.busy or self.queue.show is not None):
+            return self.data   # a show or flash holds the hub; it publishes state itself
         try:
-            state = await self.client.async_get_state()
+            state = await self.queue.poll()
         except OOLConnectionError as err:
             self._failures += 1
+            self.hass.async_create_background_task(
+                self.watchdog.record_failure(getattr(err, "stage", "session")), "ool_watchdog")
             if self.data is not None and self._failures <= MAX_SOFT_FAILURES:
                 _LOGGER.debug("OOL poll failed (%s), keeping previous state", err)
                 return self.data
@@ -143,13 +222,18 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         except OOLError as err:
             raise UpdateFailed(str(err)) from err
         self._failures = 0
+        self.watchdog.record_success()
         self._emit_events(state)
         return state
 
     async def async_refresh_devices(self, raise_on_error: bool = False) -> OOLDevices | None:
         """Read the paired-device list (a5 00 01, read-only). Polled rarely; also on demand."""
+        if self.queue.busy or self.queue.show is not None:
+            if raise_on_error:
+                raise HomeAssistantError("The hub is busy with a show or flash; try again when it ends")
+            return None
         try:
-            res = await self.client.async_read_devices()
+            res = await self.queue.exclusive(self.client.async_read_devices)
         except OOLError as err:
             self.devices_error = str(err)
             _LOGGER.debug("OOL device list failed: %s", err)
@@ -248,16 +332,13 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
     async def async_send(self, bodies: list[bytes]) -> None:
         """Send frame bodies in one session and publish the resulting hub state.
 
-        Calls are serialised by the client's lock, and the client retries if the
-        hub is busy (for example the phone app is holding the socket).
+        Goes through the shared HubQueue (one session at a time; the client enforces the
+        session gaps and retries if the hub is busy). A running show is stopped first.
         """
         try:
-            state = await self.client.async_command(bodies)
+            await self.queue.command(bodies)   # stops a running show first; publishes state via _on_queue_state
         except OOLError as err:
             raise HomeAssistantError(f"OOL hub command failed: {err}") from err
-        self._failures = 0
-        self._emit_events(state)
-        self.async_set_updated_data(state)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -275,10 +356,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(async_track_time_interval(
         hass, _refresh_devices, timedelta(minutes=DEVICE_REFRESH_MINUTES)))
     entry.async_on_unload(coordinator.danger.lock)
+    await coordinator.async_load_shows()
+
+    async def _stop_show_on_unload() -> None:
+        await coordinator.queue.stop_show(restore=True, reason="unload")
+    entry.async_on_unload(lambda: hass.async_create_task(_stop_show_on_unload()))
+    reload_keys = (CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS, CONF_WATCHDOG_COOLDOWN)
+    loaded_opts = {k: entry.options.get(k) for k in reload_keys}
 
     async def _options_updated(hass: HomeAssistant, updated: ConfigEntry) -> None:
         # Recompute source lists / playlist options without reconnecting.
         coord = getattr(updated, "runtime_data", None)
+        if any(updated.options.get(k) != loaded_opts.get(k) for k in reload_keys):
+            hass.config_entries.async_schedule_reload(updated.entry_id)   # sets / watchdog changed
+            return
         if coord is not None:
             coord.async_update_listeners()
 
@@ -430,7 +521,7 @@ async def _async_start_pairing_scan(call: ServiceCall) -> dict:
     c = _coordinator(call.hass)
     permit = c.danger.permit(call.data.get("confirm"))
     try:
-        res, bt_was_on = await c.client.async_scan(permit)
+        res, bt_was_on = await c.queue.exclusive(lambda: c.client.async_scan(permit))
     except OOLError as err:
         raise _wrap(err) from err
     c.set_devices(res)
@@ -447,7 +538,7 @@ async def _async_bind_unbind(call: ServiceCall, bind: bool) -> dict:
     keys = _device_arg(call.data.get("device"))
     group = call.data.get("group")
     try:
-        res = await (c.client.async_bind if bind else c.client.async_unbind)(permit, keys, group)
+        res = await c.queue.exclusive(lambda: (c.client.async_bind if bind else c.client.async_unbind)(permit, keys, group))
     except ValueError as err:
         raise ServiceValidationError(str(err)) from err
     except OOLError as err:
@@ -471,7 +562,7 @@ async def _async_scan_and_bind_all(call: ServiceCall) -> dict:
     permit = c.danger.permit(call.data.get("confirm"))
     wait = call.data.get("timeout", 26)
     try:
-        raw = await c.client.async_scan_and_bind_all(permit, wait)
+        raw = await c.queue.exclusive(lambda: c.client.async_scan_and_bind_all(permit, wait))
     except OOLError as err:
         raise _wrap(err) from err
     res = raw["devices"]
@@ -502,7 +593,7 @@ async def _async_reset_all(call: ServiceCall) -> dict:
     c = _coordinator(call.hass)
     permit = c.danger.permit(call.data.get("confirm"))
     try:
-        res = await c.client.async_reset_all(permit)
+        res = await c.queue.exclusive(lambda: c.client.async_reset_all(permit))
     except OOLError as err:
         raise _wrap(err) from err
     finally:
@@ -521,7 +612,7 @@ async def _async_set_password(call: ServiceCall) -> None:
         raise ServiceValidationError(f"The hub password must be {PASSWORD_MIN_LEN}-{PASSWORD_MAX_LEN} characters")
     entry = c.config_entry
     try:
-        await c.client.async_set_password(permit, new)
+        await c.queue.exclusive(lambda: c.client.async_set_password(permit, new))
     except OOLError as err:
         raise _wrap(err) from err
     finally:
@@ -536,8 +627,8 @@ async def _async_wifi_join(call: ServiceCall) -> dict:
     c = _coordinator(call.hass)
     permit = c.danger.permit(call.data.get("confirm"))
     try:
-        ok = await c.client.async_wifi_join(
-            permit, call.data["ssid"], call.data.get("password", ""), call.data.get("auth", WIFI_DEFAULT_AUTH))
+        ok = await c.queue.exclusive(lambda: c.client.async_wifi_join(
+            permit, call.data["ssid"], call.data.get("password", ""), call.data.get("auth", WIFI_DEFAULT_AUTH)))
     except ValueError as err:
         raise ServiceValidationError(str(err)) from err
     except OOLError as err:
@@ -547,8 +638,98 @@ async def _async_wifi_join(call: ServiceCall) -> dict:
     return {"joined": ok, "result": {True: "joined", False: "failed", None: "no_answer"}[ok]}
 
 
+# ---------------------------------------------------------------- 0.4.0: flashes and shows
+def _show_error(err: Exception) -> ServiceValidationError:
+    return ServiceValidationError(str(err))
+
+
+async def _async_flash(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    d = call.data
+    try:
+        spec = eng.FlashSpec(
+            rgb=eng.parse_rgb(d["color"]) if d.get("color") is not None else None,
+            theme=d.get("theme"), effect=d.get("effect"),
+            brightness=int(d.get("brightness", 100)), count=int(d.get("count", 3)),
+            on_seconds=float(d.get("on_seconds", 0.5)), off_seconds=float(d.get("off_seconds", 0.5)),
+            off_mode=d.get("off_mode", "dark"), restore=bool(d.get("restore", True)),
+            key=d.get("key"), coalesce_seconds=float(d.get("coalesce_seconds", 5)))
+        if spec.rgb is not None and spec.theme is not None:
+            raise eng.ShowError("give either color or theme, not both")
+        return await c.flashes.request(spec)
+    except eng.ShowError as err:
+        raise _show_error(err) from err
+    except OOLError as err:
+        raise _wrap(err) from err
+
+
+async def _async_run_show(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    d = call.data
+    try:
+        if d.get("definition") is not None:
+            show = eng.parse_show(d["definition"], name=d.get("show") or "service show", source="service")
+        else:
+            name = d.get("show")
+            if not name:
+                raise eng.ShowError("give show (a name from ool.list_shows) or definition")
+            shows = await c.async_load_shows()
+            match = shows.get(name) or next((s for n, s in shows.items() if n.lower() == str(name).lower()), None)
+            if match is None:
+                raise eng.ShowError(f"no show named {name!r}; known: {', '.join(sorted(shows)) or 'none'}")
+            show = match
+        ok, reason = eng.check_playable(show, c.song_playable)
+        if not ok:
+            raise eng.ShowError(f"show {show.name!r} cannot play on this setup: {reason}")
+        if c.queue.show is not None:
+            await c.queue.stop_show(restore=True, reason="replaced")
+        c.start_show(show, d.get("restore"))
+    except eng.ShowError as err:
+        raise _show_error(err) from err
+    return {"started": show.name, **show.summary(c.song_playable)}
+
+
+async def _async_stop_show(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    if c.queue.show is None:
+        return {"result": "no_show_running"}
+    name = c.queue.show.show.name
+    res = await c.queue.stop_show(restore=bool(call.data.get("restore", True)), reason="stopped")
+    out = {"show": name, **(res or {})}
+    out.pop("snapshot", None)
+    return out
+
+
+async def _async_list_shows(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    shows = await c.async_load_shows()
+    run = c.queue.show
+    return {"shows": [s.summary(c.song_playable) for s in shows.values()],
+            "running": run.show.name if run else None, "errors": c.show_errors,
+            "shows_folder": c.hass.config.path(SHOWS_DIR)}
+
+
 _CONFIRM = {vol.Optional("confirm", default=False): cv.boolean}
 _SERVICES = {
+    SERVICE_FLASH: (_async_flash, vol.Schema({
+        vol.Optional("color"): vol.Any(cv.string, [vol.All(vol.Coerce(int), vol.Range(min=0, max=255))]),
+        vol.Optional("theme"): vol.Any(cv.positive_int, cv.string),
+        vol.Optional("effect"): vol.Any(cv.positive_int, cv.string),
+        vol.Optional("brightness", default=100): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+        vol.Optional("count", default=3): vol.All(vol.Coerce(int), vol.Range(min=1, max=10)),
+        vol.Optional("on_seconds", default=0.5): vol.All(vol.Coerce(float), vol.Range(min=0.25, max=10)),
+        vol.Optional("off_seconds", default=0.5): vol.All(vol.Coerce(float), vol.Range(min=0.25, max=10)),
+        vol.Optional("off_mode", default="dark"): vol.In(["dark", "power", "none"]),
+        vol.Optional("restore", default=True): cv.boolean,
+        vol.Optional("key"): cv.string,
+        vol.Optional("coalesce_seconds", default=5): vol.All(vol.Coerce(float), vol.Range(min=0, max=3600)),
+    }), SupportsResponse.OPTIONAL),
+    SERVICE_RUN_SHOW: (_async_run_show, vol.Schema({
+        vol.Optional("show"): cv.string, vol.Optional("definition"): dict, vol.Optional("restore"): cv.boolean}),
+        SupportsResponse.OPTIONAL),
+    SERVICE_STOP_SHOW: (_async_stop_show, vol.Schema({vol.Optional("restore", default=True): cv.boolean}),
+        SupportsResponse.OPTIONAL),
+    SERVICE_LIST_SHOWS: (_async_list_shows, vol.Schema({}), SupportsResponse.ONLY),
     SERVICE_SET_TIMER: (_async_set_timer, vol.Schema({
         vol.Optional("enable"): cv.boolean, vol.Optional("on_time"): cv.string, vol.Optional("off_time"): cv.string}),
         SupportsResponse.NONE),
