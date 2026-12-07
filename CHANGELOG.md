@@ -2,6 +2,10 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.7.2 — 2026-12-07
+
+- **Repeated power-off.** Turning the lights off (the light entity, All Off, a restore back to off, and the xLights/FPP bridge off channel) now sends the same normal off frame (`a6 09 00`) three times in one session, about a second apart, with `af` keepalives so the connection is never quiet for more than 0.7 s. The official app has no separate projector off; the hub then sends one unacknowledged wireless off to every paired device, and a projector can miss that single shot. Repeats give it more chances. Turning the lights on is still a single command. Mid-flash and show-step offs stay a single frame so their timing is unchanged. The repeat count is an option (**Off command repeats**, default 3, range 1–5) and can be changed without reloading.
+
 ## 0.7.1 — 2026-12-06
 
 - **Christmas Frenzy.** Like Random Frenzy, but only Christmas-coloured looks: Christmas LightShow (Lightshow only — it is a preset), Warm White, Soft White, Antique White, Incandescent White, Gold, Red, Golden Yellow, Green, Red & White, Red & Green, and Red, White & Chartreuse, each with every effect the hub allows for that theme (56 combinations). Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange, cool whites, orange, pink/blue/turquoise combos and the other holidays are left out. It reuses the same held-session engine (no back-to-back repeats, keepalive every 0.7 s, ends after one hour, restores on stop). Start it from the new **Christmas Frenzy** input on the OOL Shows tile (last in the list), `script.ool_christmas_frenzy` (kept off the HomeKit bridge), the service `ool.christmas_frenzy`, or `ool.random_frenzy` with `pool: christmas`. It shares the **Frenzy hop interval** number and defaults to 0.25 s.

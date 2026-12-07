@@ -353,7 +353,8 @@
           "watchdog_enabled": "Hub watchdog",
           "watchdog_polls": "Failed polls before a power cycle",
           "watchdog_cooldown_minutes": "Watchdog cooldown",
-          "sets": "Light sets on smart plugs"
+          "sets": "Light sets on smart plugs",
+          "power_off_repeats": "Off command repeats"
         },
         "data_description": {
           "show_all_songs": "By default this matches the official app: songs 7–12 appear only when a 2024–2025 or Operation 2 hub is in use and the paired-device list includes an Operation 2 speaker or projector. Turn this on to list them even without an Operation 2 speaker. A first-generation Lightshow Box or projection set is silent on those tracks. This option cannot enable songs 7–12 on a 2023 or Tower hub.",
@@ -361,7 +362,8 @@
           "watchdog_enabled": "Off by default. When on, and the hub stops accepting connections for the number of polls below, the hub power switch is turned off for 10 seconds and back on. Fires an ool_event each time. Needs a hub power switch.",
           "watchdog_polls": "Consecutive polls (30 s apart) where the hub refused or timed out the connection. A busy hub (for example the phone app is connected) does not count.",
           "watchdog_cooldown_minutes": "Minimum time between two power cycles.",
-          "sets": "Optional. One light set per line as 'Set name: switch.plug_entity'. Each line adds a switch named 'Set' plus the set name (for example 'Set Front yard') that turns that set's plug on or off. The hub cannot address sets one by one, so this is the way to control them separately."
+          "sets": "Optional. One light set per line as 'Set name: switch.plug_entity'. Each line adds a switch named 'Set' plus the set name (for example 'Set Front yard') that turns that set's plug on or off. The hub cannot address sets one by one, so this is the way to control them separately.",
+          "power_off_repeats": "How many times the hub off command (a6 09 00) is sent in one session, about a second apart, when you turn the lights off. Default 3, range 1–5. The official app has no separate projector off; the hub then sends one unacknowledged wireless off to every paired device, and a projector can miss that single shot. Repeats give it more chances. Turning the lights on is still a single command."
         }
       },
       "lights": {
