@@ -18,7 +18,8 @@ from . import protocol as p
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     c = entry.runtime_data
     sets = [OOLSetSwitch(c, name, target) for name, target in c.sets.items()]
-    async_add_entities([OOLTimerSwitch(c), OOLBluetoothSwitch(c), OOLDangerZoneSwitch(c), OOLMusicSyncSwitch(c)] + sets)
+    async_add_entities([OOLTimerSwitch(c), OOLBluetoothSwitch(c), OOLDangerZoneSwitch(c),
+                       OOLShuffleSwitch(c), OOLMusicSyncSwitch(c)] + sets)
 
 
 class OOLTimerSwitch(OOLEntity, SwitchEntity):
@@ -143,6 +144,26 @@ class OOLSetSwitch(OOLEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": self._target}, blocking=True)
+
+
+class OOLShuffleSwitch(OOLEntity, SwitchEntity):
+    """Random (on) or Loop (off) for the hub playlist. A simple HomeKit switch instead of the Music mode select."""
+
+    _attr_name = "Shuffle"
+    _attr_icon = "mdi:shuffle-variant"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "shuffle")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data.play_mode == 1
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_send([p.body_music_mode(1)])
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_send([p.body_music_mode(0)])
 
 
 class OOLMusicSyncSwitch(OOLEntity, SwitchEntity, RestoreEntity):

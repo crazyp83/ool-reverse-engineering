@@ -1,20 +1,24 @@
 from __future__ import annotations
 
 from homeassistant.components.media_player import (
-    MediaPlayerEntity, MediaPlayerEntityFeature, MediaPlayerState)
+    MediaPlayerDeviceClass, MediaPlayerEntity, MediaPlayerEntityFeature, MediaPlayerState)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OOLCoordinator
-from .const import EMPTY_SLOT, SONGS, UNAVAILABLE_OP2, op2_song_blocked_message
+from .const import EMPTY_SLOT, SONGS, THEMES, UNAVAILABLE_OP2, op2_song_blocked_message
 from .entity import OOLEntity
+from . import extras as ex
 from . import protocol as p
+from . import shows as sh
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities([OOLSpeaker(entry.runtime_data)])
+    c = entry.runtime_data
+    async_add_entities([OOLSpeaker(c), OOLShowsPlayer(c)])
 
 
 class OOLSpeaker(OOLEntity, MediaPlayerEntity):
@@ -118,3 +122,137 @@ class OOLSpeaker(OOLEntity, MediaPlayerEntity):
         if source not in allowed:
             raise ServiceValidationError(f"Unknown or unavailable song: {source}")
         await self.coordinator.async_send([p.body_music_play(allowed[source])])
+
+class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
+    """One HomeKit picker tile for the distinct show scripts (a Television accessory)."""
+
+    _attr_name = "Shows"
+    _attr_icon = "mdi:theater"
+    _attr_device_class = MediaPlayerDeviceClass.TV
+    _attr_supported_features = (
+        MediaPlayerEntityFeature.TURN_ON | MediaPlayerEntityFeature.TURN_OFF
+        | MediaPlayerEntityFeature.SELECT_SOURCE)
+    _attr_source_list = list(sh.SOURCES)
+
+    def __init__(self, coordinator: OOLCoordinator) -> None:
+        super().__init__(coordinator, "shows")
+        self._on = False
+        self._last = sh.DEFAULT_SOURCE
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None:
+            src = (last.attributes or {}).get("source")
+            if src in sh.SOURCES:
+                self._last = src
+            self._on = sh.session_is_on(last.state, None)
+        else:
+            # First add: reflect a show already running on the hub.
+            # Pass last=None so the default remembered source does not fake an active show.
+            inferred = self._inferred(last=None)
+            if inferred in sh.SOURCES:
+                self._last = inferred
+            self._on = sh.session_is_on(None, inferred)
+
+    def _hub(self) -> str:
+        # media_player.orchestra_of_lights_hub_shows -> orchestra_of_lights_hub
+        return self.entity_id.removeprefix("media_player.").removesuffix("_shows")
+
+    def _inferred(self, last: str | None | object = ...) -> str | None:
+        st = getattr(self.coordinator, "data", None)
+        if st is None:
+            return None
+        theme = THEMES.get(getattr(st, "theme", None))
+        holiday = self._holiday_hub_theme()
+        use_last = self._last if last is ... else last
+        return sh.infer_source(
+            theme=theme,
+            brightness=round(st.brightness * 255 / 100),
+            playing=st.play_status in (1, 3),
+            song=(st.play_index + 1) if st.play_status in (1, 3) else None,
+            last=use_last,
+            holiday_theme=holiday,
+        )
+
+    @property
+    def state(self) -> MediaPlayerState:
+        return MediaPlayerState.ON if self._on else MediaPlayerState.OFF
+
+    @property
+    def source(self) -> str | None:
+        return self._inferred() or self._last
+
+    async def async_select_source(self, source: str) -> None:
+        if source not in sh.SOURCES:
+            raise ServiceValidationError(f"unknown show {source}")
+        await self._run(sh.plan_show(source, holiday_theme=self._holiday_hub_theme()))
+        self._last = source
+        self._on = True
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.async_select_source(self._last if self._last in sh.SOURCES else sh.DEFAULT_SOURCE)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self._run(sh.plan_off())
+        self._on = False
+        self.async_write_ha_state()
+
+    def _holiday_hub_theme(self) -> str | None:
+        key = self.coordinator.today_holiday()
+        if not key:
+            return None
+        t = ex.theme_def(key, self.coordinator.team_colors)
+        if t.ool[0] == "theme":
+            return THEMES.get(t.ool[1])
+        return None
+
+    async def _run(self, actions: list[dict]) -> None:
+        hub = self._hub()
+        for step in actions:
+            try:
+                await self._step(hub, step)
+            except Exception:  # noqa: BLE001 - quiet hours can refuse music; keep going like the scripts
+                continue
+
+    async def _step(self, hub: str, step: dict) -> None:
+        hass = self.hass
+        if "light" in step:
+            data = {"entity_id": f"light.{hub}", **step["light"]}
+            await hass.services.async_call("light", "turn_on", data, blocking=True)
+            if style := step.get("style"):
+                await hass.services.async_call(
+                    "select", "select_option",
+                    {"entity_id": f"select.{hub}_effect_style", "option": style}, blocking=True)
+            return
+        if "playlist" in step:
+            await hass.services.async_call("ool", "set_playlist", {"songs": step["playlist"]}, blocking=True)
+            return
+        if "music_mode" in step:
+            await hass.services.async_call(
+                "select", "select_option",
+                {"entity_id": f"select.{hub}_music_mode", "option": step["music_mode"]}, blocking=True)
+            return
+        if "volume" in step:
+            await hass.services.async_call(
+                "media_player", "volume_set",
+                {"entity_id": f"media_player.{hub}_speaker", "volume_level": step["volume"]}, blocking=True)
+            return
+        if "play_song" in step:
+            await hass.services.async_call("ool", "play_song", {"song": step["play_song"]}, blocking=True)
+            return
+        if "pause" in step:
+            await hass.services.async_call(
+                "media_player", "media_pause",
+                {"entity_id": f"media_player.{hub}_speaker"}, blocking=True)
+            return
+        if "sync" in step:
+            ev = "turn_on" if step["sync"] else "turn_off"
+            await hass.services.async_call(
+                "switch", ev,
+                {"entity_id": f"switch.{hub}_sync_other_lights_to_music"}, blocking=True)
+            return
+        if "stop_show" in step:
+            await hass.services.async_call(
+                "ool", "stop_show", {"restore": bool(step["stop_show"].get("restore", True))}, blocking=True)
