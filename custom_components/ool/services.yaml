@@ -334,6 +334,21 @@ stop_show:
       selector:
         boolean:
 
+random_frenzy:
+  name: Random Frenzy
+  description: Hop between random built-in theme and effect combinations (never the same one twice in a row) in one held session until you stop it. Stop it with Stop show, by picking another show, or by turning OOL Shows off; the earlier look comes back. The hop interval is the Frenzy hop interval number unless you give one here.
+  fields:
+    interval:
+      name: Hop interval
+      description: Seconds between hops, 0.25 to 30. Leave empty to use the Frenzy hop interval number.
+      example: 2
+      selector:
+        number:
+          min: 0.25
+          max: 30
+          step: 0.25
+          unit_of_measurement: s
+
 list_shows:
   name: List shows
   description: List the available shows (with length, songs and whether this setup can play them), the running show, and any show files that failed to load.
