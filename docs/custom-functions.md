@@ -192,4 +192,5 @@ Still not possible: addressing one set, beat-accurate sync (the hub does not rep
 | Idea | In 0.7.0 | Notes |
 |---|---|---|
 | Random Frenzy | `ool.random_frenzy`, the **Random Frenzy** input on the OOL Shows tile, `script.ool_random_frenzy`, the **Frenzy hop interval** number | One held session on the show engine; random valid built-in theme + effect (167 combos), never the same combo or theme twice in a row; hop 0.25-30 s, default 1 s; keepalive every 0.7 s between hops; ends on Stop Show, OOL Shows off, another show or command, or after 1 h |
+| Christmas Frenzy | `ool.christmas_frenzy` (or `ool.random_frenzy` with `pool: christmas`), the **Christmas Frenzy** input (last on the OOL Shows tile), `script.ool_christmas_frenzy` | Same engine and hop interval number; 56 Christmas-coloured combos (Christmas LightShow as Lightshow, warm whites, gold, red, green, and the red/green/white combinations); defaults to 0.25 s |
 | Lock-up hardening | No idle sessions, 2 s give-up on an unanswered handshake, 5/10/15 s back-off after a refused or unanswered connect, Repair after 3 such polls | Based on the idle-holder reproduction (findings log) |
