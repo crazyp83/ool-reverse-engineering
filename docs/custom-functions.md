@@ -1,3 +1,5 @@
+<cursor_untrusted_data_1337 source="CallDynamicTool">
+
 # Custom functions for Orchestra of Lights (OOL) hardware
 
 Research and design notes, December 2026. The first three builds are implemented in integration **0.4.0**: `ool.flash` with a shared command queue, the show engine (`ool.run_show`, built-in Demo and New Year's countdown), and optional smart plugs per set plus a hub watchdog. See [home-assistant.md](home-assistant.md#flashes-shows-and-smart-plugs-040) for how to use them.
@@ -44,7 +46,7 @@ Workarounds, ranked
 
 - TCP 8087, one client, frames: power, 44 themes x 5 effect styles (preset shows 0, 1, 2, 4 are always Lightshow), steady RGB + brightness, music play/pause/resume/volume/mode, 12-slot playlist (songs 1-6 only with a gen-1 speaker or box), timer (one daily window), Bluetooth audio on/off, pair/scan/unpair.
 - Colour is steady: the hub does no fades or animation. Animation means sending frames. The official app's colour picker sent 3 colour frames in 0.6 s on one session, so about 5 frames per second is already proven safe on a held session. [C, capture]
-- What locked the hub up was about 100 rapid reconnects, not frame rate. The exact lock-up threshold has not been measured.
+- What locked the hub up was about 100 rapid reconnects, not frame rate. A 2026-12-06 ramp of clean sessions (connect, hello, status, close) from a 5 s gap down to no gap passed 100 of 100, so the old lock-up was not a plain rate limit on clean sessions; see [findings-log.md](findings-log.md).
 - The hub never emits beats. Beat sync is speaker to lights over 2.4 GHz. [I]
 - State readback: `a6 01` returns theme, effect, RGB, brightness, power, music state. That makes save/flash/restore easy. [C]
 
@@ -142,7 +144,7 @@ Ranked by value first, then by how soon it pays off. Ideas 3 and 4 jump ahead of
 
 ## 7. Risks and guardrails
 
-- Hub lock-up: use one queue, one session at a time, held sessions for shows, at least 1 s between sessions. Never loop reconnects. Recovery is a power cycle (idea 4).
+- Hub lock-up: use one queue, one session at a time, held sessions for shows, at least 1 s between sessions. Never loop reconnects. Recovery is a power cycle (idea 4). Clean sessions at no gap did not wedge the hub in a 2026-12-06 test, so the 1 s gap is a safe margin; a second simultaneous client is accepted but ignored.
 - 120 V: only use LED-rated plugs; never open the Lightshow Box while plugged in; outlet loads under 1.25 A each.
 - Firmware: `a6 bb` and `a6 0b` stay blocked. Nothing here needs firmware changes.
 - Dangerous frames: `a6 0c` (broadcasts `FF FF F2`), unbind, password and Wi-Fi frames stay behind explicit confirmation. On a two-hub site `a6 0c` is worse than on one.
@@ -152,7 +154,7 @@ Ranked by value first, then by how soon it pays off. Ideas 3 and 4 jump ahead of
 
 1. Do lights follow a Bluetooth audio source? (10 minutes at the speaker.)
 2. What does a set show when power returns? (one plug, 5 minutes.)
-3. Hub power-outage persistence with the lights on is done (2026-12-06; see [findings-log.md](findings-log.md)). The lock-up threshold still needs someone at the hub. The lights-off case was not tested.
+3. Hub power-outage persistence with the lights on is done (2026-12-06; see [findings-log.md](findings-log.md)). The lock-up ramp is done too (no failure down to a 0 s gap with clean sessions). The lights-off case was not tested.
 4. Does a light bound to one hub accept another hub's bind, and can unbind alone free it? (needs a second hub.)
 5. Is byte 9 of the `F1` bind packet a slot number? (needs the logic analyzer.)
 6. What do the three zero bytes in the colour frame do on the lights? The hub never reads them, so probably nothing.
@@ -181,3 +183,6 @@ Ranked by value first, then by how soon it pays off. Ideas 3 and 4 jump ahead of
 
 Still not possible: addressing one set, beat-accurate sync (the hub does not report position), and streaming faster than the hub accepts.
 
+
+
+</cursor_untrusted_data_1337>

@@ -1,3 +1,5 @@
+<cursor_untrusted_data_1337 source="CallDynamicTool">
+
 # Roadmap
 
 ## Open items (research)
@@ -6,7 +8,7 @@
 - Per-outlet control of the Lightshow Box would need an RF capture; the box has separate channels but no known per-outlet command. See [hardware.md](hardware.md).
 - Confirm the hub's P1 header pinout with a continuity check.
 - Map songs 7–12 by ear on an Operation 2 speaker (ids 0–5 and gen-1 silence on 6–11 are already confirmed).
-- The reconnect-burst lock-up threshold and Wi-Fi-only mode still need physical access to the hub. Power-outage persistence with the lights on is done: the 2024 V2 hub kept its show, brightness, volume, shuffle, timer, playlist, and pairings across a ~2-minute unplug on 2026-12-06 (see the findings log). The lights-off case was not tested.
+- Wi-Fi-only mode still needs physical access to the hub. Clean back-to-back sessions did not lock the hub up even with no gap (100 of 100, 2026-12-06), so the old lock-up came from something else (abandoned or simultaneous connections?); that is untested. Power-outage persistence with the lights on is done: the 2024 V2 hub kept its show, brightness, volume, shuffle, timer, playlist, and pairings across a ~2-minute unplug on 2026-12-06 (see the findings log). The lights-off case was not tested.
 - End-of-track playlist advance was not observed in short captures.
 - Purpose of `a6 08` (iOS sends it on connect; one live test showed no reply and no change; always blocked here).
 - Optional: a read-only UI for the full paired-device table beyond the count and attributes already exposed.
@@ -50,3 +52,6 @@ Before you flip the repo to public, walk through:
 - LAN IPs, MACs, and personal infrastructure names should already be placeholders. Group id examples use the clearly fake value `12 34`.
 - Brand icons are original and not Gemmy's logo.
 - This disclaimer and the licenses are still present.
+
+
+</cursor_untrusted_data_1337>

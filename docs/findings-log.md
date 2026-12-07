@@ -1,3 +1,5 @@
+<cursor_untrusted_data_1337 source="CallDynamicTool">
+
 # Findings log
 
 Dated notes from 5–6 December 2026 (America/New_York). Written in neutral wording. No site-specific names, addresses, or credentials.
@@ -113,6 +115,31 @@ The lights-off case was not tested. The reconnect-burst lock-up threshold and Wi
 
 No integration code change is required for persistence. An optional later improvement, not done here: notice that the hub is reachable sooner than the next 30-second poll (Home Assistant lagged about 24 seconds behind TCP 8087 in this run).
 
+## 2026-12-06 — Lock-up threshold ramp (live)
+
+Goal: find how fast clean sessions can follow each other before the hub stops answering. The earlier lock-up came from about 100 rapid reconnects in a stress test; the exact rate was never measured.
+
+Setup (America/New_York, evening of 2026-12-06): the test Home Assistant's integration entry was disabled for the run (10:14 PM to 10:18 PM), so nothing else was talking to the hub. The ramp ran on the same Mac as Home Assistant, straight to the hub (no proxy). One session = TCP connect, clock hello, auth probe, password, version, status read, clean close. Nothing that changes state was sent, and no reset, scan, bind, password, Wi-Fi, or firmware frames. Lights were on (Christmas LightShow, 100%), music idle, volume 19; the status read matched that baseline in every session.
+
+Ramp: 10 sessions at each gap between a close and the next connect, from 5 s down to 0: 5, 3, 2, 1.5, 1, 0.75, 0.5, 0.25, 0.1, 0 s. One baseline session first. Failure rules were: connect refused or over 5 s, no hello reply, no status reply, or a garbled reply.
+
+Result: **no failure at any gap, including no gap at all.** 100 of 100 sessions (plus the baseline) succeeded:
+
+- Connect took 4–29 ms, the hello reply about 100–125 ms at worst, the status reply under 30 ms.
+- A whole session took about 115–265 ms. At gap 0 the hub handled about 5 clean sessions per second for 10 in a row (each step: median about 150–205 ms).
+- Latency did not rise as the gap shrank, and the hub answered the next session as normal afterwards.
+
+Overlapping connections (one test, after the ramp): while the first client was connected and had said hello, a second connection was **accepted** by the hub (4 ms) but got no reply to its hello or its status request within 2 seconds. The first client was **not kicked**; it still answered a status request. A normal session worked right after. So the second client is ignored, not refused. This matches the one-client limit of this firmware.
+
+Why the old lock-up was different, not tested: it came from the earlier stress test of ~100 reconnects, which may have differed from this ramp in a way that matters (dropped connections without a clean close, many connections at once, or commands sent in each session). The current evidence is only that **100 well-behaved, back-to-back sessions at full speed do not wedge the hub**; the lock-up threshold is therefore not a plain rate limit on clean sessions. Recovery time and whether a power cycle is needed were therefore not measured.
+
+Integration spacing: the client keeps at least 1 s between sessions (5 s after a failed one). That is far more careful than anything tested here (gap 0 passed), so no change is recommended: it costs almost nothing for a 30-second poll, and the failure case is the one that matters. If a later test deliberately abandons connections or opens several at once, that is where a limit would show up.
+
+After the run the integration entry was enabled again; all OOL entities were available within about 20 seconds, the HomeKit bridge still listed 2 paired clients and accepted connections, and the lights stayed on at 100% with volume 19 (no restore was needed).
+
 ## Still parked
 
-Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md). The reconnect-burst lock-up threshold and Wi-Fi-only mode still need physical access to the hub.
+Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md). Wi-Fi-only mode needs physical access to the hub. A lock-up caused by abandoned or simultaneous connections (rather than clean back-to-back sessions) has not been tested.
+
+
+</cursor_untrusted_data_1337>
