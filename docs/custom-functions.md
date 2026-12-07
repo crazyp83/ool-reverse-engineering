@@ -59,7 +59,7 @@ Feasibility and value are 1-5 (5 best). Effort is a size, not a promise.
 | 1 | Event flashes and notifications | Doorbell, presence, sports score, weather alert or holiday trigger saves state, flashes or pulses, restores | TCP now | 5 | S (1-2 days) | 4 | Burst of triggers can lock the hub: needs a queue and rate limit. Whole display only. Official app must be closed. |
 | 2 | Sequenced show engine | Timed steps of theme, colour, brightness, music and volume from a script or UI | TCP now | 4 | M (4-7 days) | 5 | Holding a session blocks the app and HA polling. Re-assert colour every few minutes (reported reverts). Disable the hub timer. |
 | 3 | Per-set smart plugs | Switch each set's AC feed from HA | New hardware, HA now | 5 | S | 3 | On/off only. Power-up behaviour unknown. 120 V: LED-rated plugs. |
-| 4 | Hub watchdog plug | Smart plug on the hub's 5 V adapter; HA power-cycles it when port 8087 stops answering while ping still works | New hardware, HA now | 5 | S | 4 | State persistence across a power cycle unknown. Cycle only after several minutes of failures. |
+| 4 | Hub watchdog plug | Smart plug on the hub's 5 V adapter; HA power-cycles it when port 8087 stops answering while ping still works | New hardware, HA now | 5 | S | 4 | A 2026-12-06 live unplug (lights on, firmware 5.8.3) kept power, theme, brightness, volume, shuffle, timer, playlist, and pairings. Cycle only after several minutes of failures. |
 | 5 | HomeKit and Siri scenes | Expose HA scripts (Christmas Eve, Movie night, All off) as HomeKit scenes with voice | TCP now (bridge already set up) | 5 | S | 4 | Rapid scene taps can burst the hub: share the queue from idea 1. |
 | 6 | Unified scenes with non-OOL lights | One HA scene drives OOL, Hue, WLED and plugs together | TCP now | 5 | S-M | 4 | OOL themes are device-rendered; only steady colour can be mirrored exactly. |
 | 7 | Custom music over Bluetooth audio | Any song through the speaker's Bluetooth; the speaker's own beat detection (if it applies to Bluetooth sources) drives the lights | TCP now plus a 10-minute test | 3 | S to test, M to productise | 4 | [U] whether lights follow a Bluetooth source. No hub risk. |
@@ -152,7 +152,7 @@ Ranked by value first, then by how soon it pays off. Ideas 3 and 4 jump ahead of
 
 1. Do lights follow a Bluetooth audio source? (10 minutes at the speaker.)
 2. What does a set show when power returns? (one plug, 5 minutes.)
-3. Power-outage persistence and the lock-up threshold (needs someone at the hub).
+3. Hub power-outage persistence with the lights on is done (2026-12-06; see [findings-log.md](findings-log.md)). The lock-up threshold still needs someone at the hub. The lights-off case was not tested.
 4. Does a light bound to one hub accept another hub's bind, and can unbind alone free it? (needs a second hub.)
 5. Is byte 9 of the `F1` bind packet a slot number? (needs the logic analyzer.)
 6. What do the three zero bytes in the colour frame do on the lights? The hub never reads them, so probably nothing.

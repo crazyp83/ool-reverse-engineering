@@ -6,7 +6,7 @@
 - Per-outlet control of the Lightshow Box would need an RF capture; the box has separate channels but no known per-outlet command. See [hardware.md](hardware.md).
 - Confirm the hub's P1 header pinout with a continuity check.
 - Map songs 7–12 by ear on an Operation 2 speaker (ids 0–5 and gen-1 silence on 6–11 are already confirmed).
-- Power-outage behavior, the reconnect-burst lock-up threshold, and Wi-Fi mode (need physical access to the hub; see the findings log).
+- The reconnect-burst lock-up threshold and Wi-Fi-only mode still need physical access to the hub. Power-outage persistence with the lights on is done: the 2024 V2 hub kept its show, brightness, volume, shuffle, timer, playlist, and pairings across a ~2-minute unplug on 2026-12-06 (see the findings log). The lights-off case was not tested.
 - End-of-track playlist advance was not observed in short captures.
 - Purpose of `a6 08` (iOS sends it on connect; one live test showed no reply and no change; always blocked here).
 - Optional: a read-only UI for the full paired-device table beyond the count and attributes already exposed.

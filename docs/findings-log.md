@@ -85,6 +85,34 @@ A search for teardown or internal photos of the Op. 2 hub (model 881995) found n
 
 Official App Store and Gemmy notes, plus the live Lightshow Box check, are now applied in the integration: songs 7–12 need an Operation 2 speaker or projector *and* a 2024–2025 or Operation 2 hub. First-generation Lightshow Boxes, Speakers, and Projection Sets play only the original six. The speaker entity reports which paired audio devices are which, and warns (once per play, plus a `silent_devices` attribute) when a song 7–12 is playing while original-6 speakers are still paired. Source names stay short for HomeKit.
 
+
+## 2026-12-06 — Power-outage persistence (live)
+
+A live test on the Ethernet 2024 V2 hub (firmware 5.8.3) with the lights already on. Distinctive, non-default values were set, then the hub was unplugged from power (not just the network cable) and plugged back in about two minutes later.
+
+State written before the outage, confirmed on the raw `a6 01` frame and in Home Assistant:
+
+- Lights on, theme Frozen Fire (id 2), effect Lightshow (id 4), brightness 70%
+- Volume 25, music idle, loop mode (shuffle off)
+- Timer disabled, window 07:13–19:47
+- Playlist unchanged; play index 4; Bluetooth off; 10 paired devices
+
+The hub was unplugged at about 10:02 PM America/New_York and reported plugged back in at about 10:04 PM. Instrumented times the same evening:
+
+- **10:02:38 PM** — first confirmed ICMP failure and TCP 8087 timeout (the hub was already down).
+- **10:03:21 PM** — Home Assistant marked the hub entities unavailable (11 of 12 watched entities; about one 30-second poll plus a connect timeout after the unplug). The **Watchdog power cycles** sensor stayed at 0 and did not go unavailable. That counter is for the optional hub-power-switch watchdog, not for a manual unplug.
+- **10:03:27 PM** — first observed ICMP reply and TCP 8087 accept. That is about 30 seconds before the stated 10:04 PM plug-in, so “about 10:04” is likely rounded and power was back a little earlier. Confirmed downtime from the first failed check to the first reply was 49 seconds.
+- **10:03:51 PM** — Home Assistant reported the light on again (Frozen Fire at 70%). That is 24 seconds after port 8087 accepted, on the next poll.
+- **10:04:51 PM** — three consecutive 5-second checks of ping, TCP, and Home Assistant all looked stable.
+
+After the hub was stable, a full status and paired-device list matched the pre-outage snapshot with **no differences**: power, theme, effect, brightness, scaled RGB, volume, play mode, play status, play index, Bluetooth, timer enable and times, playlist, unused status bytes, firmware 5.8.3, and the paired-device count and slots. Lights came back on with the same show. Music had already been idle before the outage (changing the theme had stopped it), so this test does not show whether a playing song would resume by itself.
+
+The status frame has no clock field. Each client hello (`aa e1`) sets the hub clock, and an Ethernet hub may also use NTP once it is online, so this test cannot tell whether the clock itself survived. In practice the first Home Assistant session after reconnect writes the current time.
+
+The lights-off case was not tested. The reconnect-burst lock-up threshold and Wi-Fi-only mode are still parked.
+
+No integration code change is required for persistence. An optional later improvement, not done here: notice that the hub is reachable sooner than the next 30-second poll (Home Assistant lagged about 24 seconds behind TCP 8087 in this run).
+
 ## Still parked
 
-Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md).
+Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md). The reconnect-burst lock-up threshold and Wi-Fi-only mode still need physical access to the hub.
