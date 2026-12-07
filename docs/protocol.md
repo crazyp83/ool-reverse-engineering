@@ -32,7 +32,7 @@ The hub replies to the clock-sync `aa e1`, to `a0` auth, to `a6` queries, to `af
 - **One client at a time.** A second client is refused or kicks the first.
 - A client that sends nothing is dropped after about **2.1 seconds**. Send the handshake immediately after connect.
 - After authentication, the official app sends `af 00 00 00` every several seconds of idle; the hub replies `af 01 00 00`. Suggest a keepalive every ~5 seconds on a long-lived session. Home Assistant does not keep a session open; it connects, works, and closes.
-- Leave at least **one second** between sessions. A burst of roughly 100 rapid reconnects has left port 8087 closed until the hub was power-cycled. After a failed session, wait about 5 seconds.
+- Leave at least **one second** between sessions, and never leave a connected session idle. Clean back-to-back sessions did not hurt the hub even at a 0 s gap (100 of 100). What does lock the hub's TCP server up is **one connection that sits idle (sends nothing) while a second client keeps retrying**: the retries get no reply, then connects are refused (ping still works) and only a power cycle brings port 8087 back (reproduced 2026-12-06; [findings-log.md](findings-log.md) section 12). So: close a session promptly, or keep it busy (a state frame or an `af 00 00 00` keepalive at least every 0.7 s; the hub drops a quiet client after about 2 s); run one session at a time; and after a refused or unanswered connect wait at least 5 seconds (then longer) instead of retrying quickly.
 
 ## Discovery
 

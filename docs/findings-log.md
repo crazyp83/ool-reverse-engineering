@@ -137,9 +137,22 @@ Integration spacing: the client keeps at least 1 s between sessions (5 s after a
 
 After the run the integration entry was enabled again; all OOL entities were available within about 20 seconds, the HomeKit bridge still listed 2 paired clients and accepted connections, and the lights stayed on at 100% with volume 19 (no restore was needed).
 
+## 2026-12-06 — Stress test, the idle-holder lock-up, and the hop test (live)
+
+The integration entry was disabled while these ran, and the scripts talked to the hub directly from the iMac, one session at a time.
+
+- **Command latency.** The hub sends no reply to a colour or theme set. A status read shows the change after a median of 18.1 ms (worst 31.9 ms over 20 sets). It echoes `af` keepalives.
+- **Colour cycle and strobe, in one session.** Colour changes from 1 s down to 20 ms apart: 2140 frames, no errors, achieved spacing within 2 ms of target. White/black strobe at 2, 5, 10 and 20 Hz: 60, 150, 300 and 600 frames, all sent on time, hub healthy afterwards. The hub works through about 45-50 colour frames a second (20 frames sent in 1 ms took about 430 ms to land), so 20 ms is the practical floor; the slight flicker seen at the fastest steps is the hub and radio at their limit.
+- **Clean and unclean reconnects are not the lock-up.** 100 of 100 clean sessions passed at a 0 s gap (earlier ramp), and 20 connects that were dropped with a reset after the hello also left the hub fine.
+- **The lock-up, reproduced.** One connection that connects and sends nothing, plus a second client retrying a full session every 1.5-3.5 s: the retries connected but got no reply four times, the fifth was closed by the hub, and from 16.6 s every connect was refused. The idle holder was closed by the hub at about 22 s. Ping kept answering (3-5 ms) and TCP 8087 stayed refused for the 5 minutes watched. Only a **power cycle** brought it back, the same state as the old "~100 reconnects" lock-up (which was probably the same thing: a quiet or abandoned connection plus retries). The hub's TCP server dies while its network stack stays up.
+- **Recovery.** After the power cycle (plugged back in at about 10:46 PM ET) the hub answered ping and TCP at the first probe at 10:47:28 PM and a full health session passed at 10:47:34 PM (connect 8 ms, status 17 ms). The hub came back with the same settings it had (solid blue at 40%, volume 19, shuffle, timer), as in the power-outage test.
+- **Random theme and effect hop test** (11:00:00-11:01:40 PM ET, one persistent session, a keepalive at least every 0.45 s, a different valid theme and effect each hop, never the same combo twice in a row): 3 s hops 7/7, 2 s 10/10, 1 s 20/20, 0.5 s 40/40, 0.25 s 80/80. Hop spacing stayed within 2.2 ms of target at every speed (0.25 s: min 247.9, median 250.0, max 252.0 ms). The hub sent no reply to any theme frame (only keepalive echoes), never closed the session, and the final status showed Christmas LightShow at 100%. A normal session worked right after. There is still no effect-speed field: how fast a hop *looks* clean is up to the eye, because each theme frame restarts the animation.
+
+What the integration does about it (0.7.0): sessions are closed promptly or kept busy (a frame or keepalive at least every 0.7 s); a session that gets no handshake reply is given up after about 2 s; after a refused or unanswered connect the next attempt waits 5 s, then 10 s, then 15 s; and when polls keep being refused while the host answers, Home Assistant raises a Repair telling you to close the phone app and power-cycle the hub. Random Frenzy uses the one-session, steady-traffic pattern the hop test proved.
+
 ## Still parked
 
-Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md). Wi-Fi-only mode needs physical access to the hub. A lock-up caused by abandoned or simultaneous connections (rather than clean back-to-back sessions) has not been tested.
+Radio capture and a confirmed UART header pinout, as described in [radio-plan.md](radio-plan.md). Wi-Fi-only mode needs physical access to the hub. The lights-off power-outage case and an exact count of ignored connects that wedge the hub (it took five retries beside one idle holder) have not been tested.
 
 
 </cursor_untrusted_data_1337>
