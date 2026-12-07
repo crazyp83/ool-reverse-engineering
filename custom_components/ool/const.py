@@ -1,4 +1,4 @@
-"""Constants for the Gemmy Orchestra of Lights (OOL) integration."""
+"""Constants for the unofficial Orchestra of Lights (OOL) integration."""
 from __future__ import annotations
 
 DOMAIN = "ool"

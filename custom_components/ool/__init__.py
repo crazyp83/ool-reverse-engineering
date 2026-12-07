@@ -1,4 +1,4 @@
-"""Gemmy Orchestra of Lights (OOL) integration (local polling, connect-per-operation)."""
+"""Orchestra of Lights (OOL) integration, unofficial (local polling, connect-per-operation)."""
 from __future__ import annotations
 
 import asyncio

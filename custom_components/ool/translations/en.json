@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Gemmy Orchestra of Lights hub",
+        "title": "Orchestra of Lights hub (unofficial)",
         "description": "Close the Orchestra of Lights phone app first: the hub accepts one client at a time.",
         "data": {
           "host": "Hub IP address",

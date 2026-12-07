@@ -1,4 +1,4 @@
-"""Async client for the Gemmy Orchestra of Lights hub (TCP 8087, local, no TLS).
+"""Async client for the Orchestra of Lights hub (TCP 8087, local, no TLS). Unofficial.
 
 Reverse-engineered protocol. Frame = u16le(len(body)) + body.
 The hub accepts ONE client at a time and drops idle clients after ~2 s, so every
