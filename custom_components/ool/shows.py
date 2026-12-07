@@ -5,7 +5,7 @@ the offline tests can load it without Home Assistant.
 
 Sources (no duplicates):
   Christmas Show, Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange,
-  Music Show, Party Mode, Movie Night, Holiday Theme, Random Frenzy (0.7.0, last so the existing inputs keep their numbers).
+  Music Show, Party Mode, Movie Night, Holiday Theme, Random Frenzy (0.7.0), Christmas Frenzy (0.7.1, last so the existing inputs keep their numbers).
 
 Left out: Show On (same as Christmas Show), Start Light Show / Start with Music
 (same idea as Music Show: Christmas lights plus a song). Off uses Stop Show, not
@@ -37,9 +37,11 @@ SOURCES: tuple[str, ...] = (
     "Movie Night",
     "Holiday Theme",
     "Random Frenzy",
+    "Christmas Frenzy",
 )
 
 FRENZY = "Random Frenzy"
+CHRISTMAS_FRENZY = "Christmas Frenzy"
 DEFAULT_SOURCE = "Christmas Show"
 MUSIC_PLAYLIST = [2, 1, 3, 4, 6, 5]   # app numbers, same as the Music Show script
 MUSIC_VOLUME = 0.19
@@ -67,7 +69,9 @@ def plan_show(name: str, *, holiday_theme: str | None = None) -> list[dict[str, 
             {"sync": True},
         ]
     if name == FRENZY:
-        return [{"frenzy": True}]          # a held show, not a single look: started through ool.random_frenzy
+        return [{"frenzy": "random"}]      # a held show, started through ool.random_frenzy
+    if name == CHRISTMAS_FRENZY:
+        return [{"frenzy": "christmas", "interval": 0.25}]
     if name == "Movie Night":
         return [
             {"sync": False},

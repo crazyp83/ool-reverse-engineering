@@ -12,12 +12,12 @@ def ok(msg): print("ok -", msg)
 
 assert sh.SOURCES == (
     "Christmas Show", "Rainbow Wave", "Frozen Fire", "Colour Frenzy", "Multichange",
-    "Music Show", "Party Mode", "Movie Night", "Holiday Theme", "Random Frenzy",
+    "Music Show", "Party Mode", "Movie Night", "Holiday Theme", "Random Frenzy", "Christmas Frenzy",
 )
 assert "Show On" not in sh.SOURCES and "Start Light Show" not in sh.SOURCES
 assert "Start with Music" not in sh.SOURCES and "Show All Off" not in sh.SOURCES
 assert len(sh.SOURCES) == len(set(sh.SOURCES))
-ok("source list has the 10 distinct shows (Random Frenzy last, so the other inputs keep their numbers); Show On and Start Light Show left out as duplicates")
+ok("source list has the 11 distinct shows (Random Frenzy then Christmas Frenzy last, so the other inputs keep their numbers); Show On and Start Light Show left out as duplicates")
 
 light = sh.plan_show("Christmas Show")
 assert light == [{"light": {"effect": "Christmas LightShow", "brightness": 255}, "style": "Lightshow"}]
@@ -40,8 +40,9 @@ except ValueError:
     pass
 ok("plans: theme shows, Music Show playlist, Party Mode, Movie Night, Holiday fallback")
 
-assert sh.plan_show("Random Frenzy") == [{"frenzy": True}]
-ok("Random Frenzy plans one frenzy action (a held show, started through ool.random_frenzy)")
+assert sh.plan_show("Random Frenzy") == [{"frenzy": "random"}]
+assert sh.plan_show("Christmas Frenzy") == [{"frenzy": "christmas", "interval": 0.25}]
+ok("Random Frenzy and Christmas Frenzy plan a held-show action; Christmas Frenzy defaults to 0.25 s")
 
 off = sh.plan_off()
 assert off[0] == {"sync": False} and off[1]["stop_show"]["restore"] is True and off[2] == {"pause": True}
