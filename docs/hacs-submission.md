@@ -48,3 +48,5 @@ The HACS bot runs its own checks on the PR (description, topics, issues, license
 Official instructions: [Include default repositories](https://www.hacs.xyz/docs/publish/include/).
 
 Topics were added in the GitHub About box on 2026-12-07 so Validate could be re-run.
+
+CI re-trigger after GitHub Actions outage (2026-12-07).
