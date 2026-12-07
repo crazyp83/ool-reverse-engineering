@@ -1,6 +1,5 @@
 {
-  "name": "Gemmy Orchestra of Lights",
+  "name": "Orchestra of Lights (unofficial)",
   "homeassistant": "2026.3.0",
-  "render_readme": true,
-  "license": "MIT"
+  "render_readme": true
 }

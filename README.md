@@ -1,6 +1,8 @@
-# Orchestra of Lights — local control
+# Orchestra of Lights (unofficial) — local control
 
-Open tools for the Gemmy Orchestra of Lights hub: a documented local TCP protocol and a Home Assistant custom integration.
+Open tools for the Orchestra of Lights hub made by Gemmy: a documented local TCP protocol and a Home Assistant custom integration (domain `ool`).
+
+> **Not affiliated with Gemmy.** This is an independent, community project. It is not made, endorsed, sponsored or supported by Gemmy Industries. "Orchestra of Lights" and "Gemmy" are trademarks of their owner and are used here only to say which product this works with. The icons and logo in this repository are original artwork, not Gemmy's.
 
 This project is **not affiliated with, endorsed by, or supported by Gemmy Industries**. Orchestra of Lights is a trademark of its owner. Gemmy's firmware, mobile apps, and trademarks are not included here and remain theirs. The work was done for **interoperability** — so the hub, speakers, and light shows can be controlled from open home-automation tools.
 
@@ -39,7 +41,7 @@ The 2024 "V2" hub (FCC ID [GPO883047B](https://fccid.io/GPO883047B)) is an **ESP
 This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
 
 1. Read [docs/ool-user-guide.md](docs/ool-user-guide.md) for first-time hub setup in the official app, the hub password, and how to find the hub's address.
-2. Install the integration with [HACS](docs/home-assistant.md#install) (custom repository, until it is a default) or by copying `custom_components/ool` into your Home Assistant `custom_components` directory — that is `/config/custom_components/ool` on OS and Supervised, or the equivalent config folder on Container and Core. Restart, then add **Gemmy Orchestra of Lights**.
+2. Install the integration with [HACS](docs/home-assistant.md#install) (custom repository, until it is a default) or by copying `custom_components/ool` into your Home Assistant `custom_components` directory — that is `/config/custom_components/ool` on OS and Supervised, or the equivalent config folder on Container and Core. Restart, then add **Orchestra of Lights (unofficial)**.
 3. Enter a host the Home Assistant machine can reach (IP or hostname) and the hub password you set in the official app.
 
 The Home Assistant host must be able to open **TCP port 8087** to the hub. That is typically the same LAN or VLAN; if they are on different segments, allow that port between them. A DHCP reservation in your router (any brand) keeps the address stable, but it is not required if you use a hostname that already stays current.
@@ -81,7 +83,7 @@ A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assi
 ## License
 
 - **Code** (the Home Assistant integration, tests, and tools) is under the [MIT License](LICENSE), Copyright (c) 2026 Paul Doyle.
-- **Documentation** in `docs/` is under [CC BY 4.0](docs/LICENSE).
+- **Documentation** in `docs/`, and the original brand images in `custom_components/ool/brand/`, are under [CC BY 4.0](docs/LICENSE).
 - Gemmy's firmware, app, and trademarks are **not** included and remain theirs.
 - This project was created for interoperability with open home-automation software.
 

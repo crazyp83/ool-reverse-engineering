@@ -1,6 +1,6 @@
 {
   "domain": "ool",
-  "name": "Gemmy Orchestra of Lights",
+  "name": "Orchestra of Lights (unofficial)",
   "codeowners": [
     "@crazyp83"
   ],
@@ -10,5 +10,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/crazyp83/ool-reverse-engineering/issues",
   "requirements": [],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }
