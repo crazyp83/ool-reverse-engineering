@@ -136,7 +136,6 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
 
     def __init__(self, coordinator: OOLCoordinator) -> None:
         super().__init__(coordinator, "shows")
-        self._on = False
         self._last = sh.DEFAULT_SOURCE
 
     async def async_added_to_hass(self) -> None:
@@ -146,14 +145,10 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
             src = (last.attributes or {}).get("source")
             if src in sh.SOURCES:
                 self._last = src
-            self._on = sh.session_is_on(last.state, None)
-        else:
-            # First add: reflect a show already running on the hub.
-            # Pass last=None so the default remembered source does not fake an active show.
-            inferred = self._inferred(last=None)
-            if inferred in sh.SOURCES:
-                self._last = inferred
-            self._on = sh.session_is_on(None, inferred)
+        inferred = self._inferred(last=None)
+        if inferred in sh.SOURCES:
+            # A show already running on the hub wins over a stale saved source.
+            self._last = inferred
 
     def _hub(self) -> str:
         # media_player.orchestra_of_lights_hub_shows -> orchestra_of_lights_hub
@@ -166,7 +161,8 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
         theme = THEMES.get(getattr(st, "theme", None))
         holiday = self._holiday_hub_theme()
         use_last = self._last if last is ... else last
-        return sh.infer_source(
+        return sh.active_source(
+            lights_on=bool(getattr(st, "on", False)),
             theme=theme,
             brightness=round(st.brightness * 255 / 100),
             playing=st.play_status in (1, 3),
@@ -177,7 +173,7 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
 
     @property
     def state(self) -> MediaPlayerState:
-        return MediaPlayerState.ON if self._on else MediaPlayerState.OFF
+        return MediaPlayerState.ON if self._inferred() else MediaPlayerState.OFF
 
     @property
     def source(self) -> str | None:
@@ -188,7 +184,6 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
             raise ServiceValidationError(f"unknown show {source}")
         await self._run(sh.plan_show(source, holiday_theme=self._holiday_hub_theme()))
         self._last = source
-        self._on = True
         self.async_write_ha_state()
 
     async def async_turn_on(self, **kwargs) -> None:
@@ -196,7 +191,7 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         await self._run(sh.plan_off())
-        self._on = False
+        # On/off follows the hub: if the restored look is still a named show, the tile stays on.
         self.async_write_ha_state()
 
     def _holiday_hub_theme(self) -> str | None:

@@ -57,12 +57,17 @@ assert sh.infer_source(theme="Rainbow Wave", brightness=255, playing=False, song
 assert sh.infer_source(theme="Christmas LightShow", brightness=255, playing=False, song=None, last="Holiday Theme", holiday_theme="Christmas LightShow") == "Holiday Theme"
 ok("infer: Movie Night, Party Mode vs Colour Frenzy, Music Show vs Christmas, Holiday Theme")
 
-assert sh.session_is_on(None, "Christmas Show") is True
-assert sh.session_is_on(None, None) is False
-assert sh.session_is_on("off", "Christmas Show") is False
-assert sh.session_is_on("idle", "Christmas Show") is False
-assert sh.session_is_on("on", "Christmas Show") is True
-assert sh.session_is_on("playing", None) is True
-ok("session restore: first add follows the hub; a saved off stays off after Stop Show")
+# Unmatched looks (solid Gold, full Warm White) are not a show, even if we last picked one.
+assert sh.infer_source(theme="Gold", brightness=255, playing=False, song=None, last="Christmas Show", holiday_theme=None) is None
+assert sh.infer_source(theme="Warm White", brightness=255, playing=False, song=None, last="Movie Night", holiday_theme=None) is None
+ok("infer does not keep the last source when the hub look is no longer a show")
+
+kw = dict(theme="Christmas LightShow", brightness=255, playing=False, song=None, last=None, holiday_theme="Christmas LightShow")
+assert sh.active_source(lights_on=True, **kw) == "Christmas Show"
+assert sh.active_source(lights_on=False, **kw) is None
+assert sh.active_source(lights_on=True, theme="Frozen Fire", brightness=255, playing=False, song=None, last="Christmas Show", holiday_theme=None) == "Frozen Fire"
+assert sh.active_source(lights_on=True, theme="Gold", brightness=255, playing=False, song=None, last="Christmas Show", holiday_theme=None) is None
+assert sh.active_source(lights_on=True, theme="Rainbow Wave", brightness=255, playing=False, song=None, last=None, holiday_theme=None) == "Rainbow Wave"
+ok("active_source follows the live hub look; off when the lights are off or the look is not a show")
 
 print("\nall shows tests passed")

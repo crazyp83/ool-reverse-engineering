@@ -117,19 +117,34 @@ def infer_source(
         if last == "Holiday Theme" and holiday_theme == theme:
             return last
         return guessed
-    if last in SOURCES:
-        return last
+    # Do not fall back to the last selection: a solid colour or unmatched look is not a show.
     return None
 
 
-def session_is_on(last_state: str | None, inferred: str | None) -> bool:
-    """After a restart, stay on only if we were on, or if this is the first add and a show is already running.
+def active_source(
+    *,
+    lights_on: bool,
+    theme: str | None,
+    brightness: int | None,
+    playing: bool,
+    song: int | None,
+    last: str | None,
+    holiday_theme: str | None,
+) -> str | None:
+    """The picker is on only when the lights are on and the current hub look matches a show.
 
-    Stop Show leaves the theme on the hub, so a saved off state must stay off.
+    `last` is only a tie-break (Holiday Theme vs Christmas Show in the Christmas window).
     """
-    if last_state is None:
-        return inferred is not None
-    return last_state not in ("off", "idle", "unavailable", "unknown")
+    if not lights_on:
+        return None
+    return infer_source(
+        theme=theme,
+        brightness=brightness,
+        playing=playing,
+        song=song,
+        last=last,
+        holiday_theme=holiday_theme,
+    )
 
 
 def _light(effect: str, brightness: int, style: str) -> dict[str, Any]:
