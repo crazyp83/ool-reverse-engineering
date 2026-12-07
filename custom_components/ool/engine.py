@@ -108,6 +108,31 @@ def theme_effect(theme, effect=None) -> tuple[int, int]:
     return tid, eid
 
 
+def plan_light_on(st, mode: str, *, rgb=None, brightness: int | None = None,
+                  effect: str | int | None = None) -> list[bytes]:
+    """Frames for the light entity's turn_on.
+
+    `brightness` is 0-100. `rgb` is the full-intensity hue, or None to keep the current one.
+    Theme frames have no brightness byte; the hub keeps whatever a colour frame last stored.
+    A brightness-only change (or brightness plus the same hue) while a theme is running
+    therefore writes the new brightness with a colour frame and then sends the theme again,
+    so the animation keeps going and the chosen brightness sticks. A different rgb leaves
+    theme mode (the user picked a colour). HomeKit often sends brightness together with the
+    current rgb, which must not knock the display out of the theme.
+    """
+    bodies = [p.body_power(True)]
+    color_changed = rgb is not None or brightness is not None
+    hue = tuple(int(v) for v in (rgb if rgb is not None else st.rgb))
+    if color_changed:
+        br = st.brightness if brightness is None else max(1, min(100, int(brightness)))
+        bodies.append(p.body_color(hue, br))
+    if effect is not None:
+        bodies.append(p.body_theme(*theme_effect(effect, st.effect if st.effect <= 4 else 4)))
+    elif mode == MODE_THEME and color_changed and (rgb is None or hue == tuple(st.rgb)):
+        bodies.append(p.body_theme(*theme_effect(st.theme, st.effect if st.effect <= 4 else 4)))
+    return bodies
+
+
 def parse_rgb(value) -> tuple[int, int, int]:
     if isinstance(value, str):
         v = value.strip().lower()

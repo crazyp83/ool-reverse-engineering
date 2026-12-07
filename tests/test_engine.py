@@ -5,6 +5,7 @@ Never touches a real hub. Run from the repository root:
 """
 import asyncio, datetime as dt, importlib.util, json, struct, sys, tempfile, time
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "custom_components/ool"
@@ -304,6 +305,22 @@ async def main():
         assert err.stage == "connect", err.stage
     hub.refuse = False
     ok("refused connection reports stage='connect' (feeds the watchdog)")
+
+    # ---- brightness while a theme runs keeps the theme
+    st = SimpleNamespace(on=True, theme=0, effect=4, rgb=(255, 170, 0), brightness=60)
+    b = e.plan_light_on(st, e.MODE_THEME, brightness=100)
+    assert b == [p.body_power(True), p.body_color((255, 170, 0), 100), p.body_theme(0, 4)], b
+    b = e.plan_light_on(st, e.MODE_THEME, rgb=(255, 170, 0), brightness=100)   # HomeKit often sends both
+    assert b == [p.body_power(True), p.body_color((255, 170, 0), 100), p.body_theme(0, 4)], b
+    b = e.plan_light_on(st, e.MODE_THEME, rgb=(0, 0, 255), brightness=80)      # a new colour leaves the theme
+    assert b == [p.body_power(True), p.body_color((0, 0, 255), 80)], b
+    b = e.plan_light_on(st, e.MODE_COLOR, brightness=100)
+    assert b == [p.body_power(True), p.body_color((255, 170, 0), 100)], b
+    b = e.plan_light_on(st, e.MODE_THEME, effect="Christmas LightShow")
+    assert b == [p.body_power(True), p.body_theme(0, 4)], b
+    b = e.plan_light_on(st, e.MODE_COLOR, brightness=100, effect="Christmas LightShow")
+    assert b == [p.body_power(True), p.body_color((255, 170, 0), 100), p.body_theme(0, 4)], b
+    ok("plan_light_on: brightness under a theme re-sends the theme; a new colour does not")
 
     srv.close()
     print("\nall engine tests passed")

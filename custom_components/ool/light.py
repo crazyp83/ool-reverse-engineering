@@ -9,9 +9,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import OOLCoordinator
-from .const import HOLIDAY_THEMES, PRESET_THEMES, THEMES
+from .const import THEMES
 from .entity import OOLEntity
 from . import protocol as p
+from . import engine as eng
 
 THEME_IDS = {name: tid for tid, name in THEMES.items()}
 
@@ -56,21 +57,13 @@ class OOLLight(OOLEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         st = self.coordinator.data
-        bodies = [p.body_power(True)]
+        rgb = kwargs.get(ATTR_RGB_COLOR)
+        br = round(kwargs[ATTR_BRIGHTNESS] * 100 / 255) if ATTR_BRIGHTNESS in kwargs else None
+        effect = kwargs[ATTR_EFFECT] if kwargs.get(ATTR_EFFECT) in THEME_IDS else None
+        bodies = eng.plan_light_on(st, self.coordinator.queue.mode, rgb=rgb, brightness=br, effect=effect)
         if ATTR_RGB_COLOR in kwargs or ATTR_BRIGHTNESS in kwargs:
-            rgb = kwargs.get(ATTR_RGB_COLOR) or st.rgb
-            br = round(kwargs[ATTR_BRIGHTNESS] * 100 / 255) if ATTR_BRIGHTNESS in kwargs else st.brightness
-            br = max(1, br)
-            bodies.append(p.body_color(rgb, br))
-            self._sent = (tuple(int(c) for c in rgb), br)
-        if ATTR_EFFECT in kwargs and kwargs[ATTR_EFFECT] in THEME_IDS:
-            theme = THEME_IDS[kwargs[ATTR_EFFECT]]
-            effect = st.effect if st.effect <= 4 else 4
-            if theme in HOLIDAY_THEMES:
-                effect = min(effect, 3)
-            elif theme in PRESET_THEMES:
-                effect = 4   # presets only exist as Lightshow in the app
-            bodies.append(p.body_theme(theme, effect))
+            hue = tuple(int(c) for c in (rgb or st.rgb))
+            self._sent = (hue, max(1, br if br is not None else st.brightness))
         await self.coordinator.async_send(bodies)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
