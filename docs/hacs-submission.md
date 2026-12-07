@@ -17,7 +17,7 @@ People can already install this integration in HACS as a **custom repository** (
 | `custom_components/ool/manifest.json` (`domain`, `documentation`, `issue_tracker`, `codeowners`, `name`, `version`) | Done |
 | Brand images in `custom_components/ool/brand/` (`icon.png` and variants) | Done |
 | README (`render_readme` is on in `hacs.json`) | Done |
-| Validate workflow (hassfest + `hacs/action`, no ignored checks) | Re-run after this documentation commit; both jobs must be green before you submit |
+| Validate workflow (hassfest + `hacs/action`, no ignored checks) | **hassfest passed; hacs failed** on [run 85](https://github.com/crazyp83/ool-reverse-engineering/actions/runs/47898392717) (commit `555443c`, 2:06 PM ET, 2026-12-07). The only error is: `The repository has no valid topics`. All other hacs checks passed (license, README, issues, brands, archived, manifest, description, `hacs.json`). There is a non-blocking warning that the integration manifest has no `categories` (optional; see the Home Assistant categories docs). After you add topics, re-run Validate (Actions → Validate → Run workflow, or push any commit) and both jobs must be green before you submit. |
 | A full GitHub release (not just a tag) | A `v0.6.0` release exists, but the code on `main` is **0.7.2**. After validation is green, publish **v0.7.2** with Actions → Release → Run workflow (or `gh release create`). HACS installs from the latest release, so users would otherwise get 0.6.0. |
 | You are the owner (or a major contributor) | Done (`crazyp83`) |
 
