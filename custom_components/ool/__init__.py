@@ -25,7 +25,8 @@ from .const import (
     SERVICE_RESET_ALL_LIGHTS, SERVICE_SET_HUB_PASSWORD, SERVICE_START_PAIRING_SCAN, SERVICE_UNBIND_DEVICE,
     SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH,
     CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_COOLDOWN, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS,
-    DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS, SERVICE_FLASH, SERVICE_LIST_SHOWS, SERVICE_RUN_SHOW,
+    CONF_POWER_OFF_REPEATS, DEFAULT_POWER_OFF_REPEATS, DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS,
+    SERVICE_FLASH, SERVICE_LIST_SHOWS, SERVICE_RUN_SHOW,
     SERVICE_STOP_SHOW, SHOWS_DIR, WATCHDOG_OFF_SECONDS,
     CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
     CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
@@ -131,6 +132,7 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self._compat_event_key: int | None = None  # play_index already announced as silent-on-some
         # 0.4.0: every hub write goes through this queue (shows and flashes hold it exclusively)
         self.queue = eng.HubQueue(client, on_state=self._on_queue_state, emit=self.emit_event)
+        self.apply_options()
         self.flashes = eng.FlashManager(self.queue)
         self.shows: dict[str, eng.Show] = {}
         self.show_errors: list[str] = []
@@ -188,6 +190,12 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         if t is not None and t.ool[0] == "theme":
             return eng.theme_effect(t.ool[1], t.ool[2])
         return (0, 4)
+
+    def apply_options(self) -> None:
+        """Apply options that can change without a reload (currently the power-off repeat count)."""
+        opts = self.config_entry.options
+        self.queue.power_off_repeats = eng.clamp_power_off_repeats(
+            opts.get(CONF_POWER_OFF_REPEATS, DEFAULT_POWER_OFF_REPEATS))
 
     def quiet_now(self) -> bool:
         return ex.in_window(dt_util.now().time(), self.quiet_start, self.quiet_end)
@@ -544,6 +552,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.config_entries.async_schedule_reload(updated.entry_id)   # sets / watchdog changed
             return
         if coord is not None:
+            coord.apply_options()
             coord.async_update_listeners()
             if updated.options.get(CONF_HOMEKIT_SYNC) != loaded_opts.get("_hk"):
                 loaded_opts["_hk"] = updated.options.get(CONF_HOMEKIT_SYNC)

@@ -11,8 +11,9 @@ from homeassistant.helpers.selector import (
     TimeSelector)
 
 from .const import (
-    CONF_HUB_POWER_SWITCH, CONF_KEY, CONF_SETS, CONF_SHOW_ALL_SONGS, CONF_WATCHDOG_COOLDOWN, CONF_WATCHDOG_ENABLED,
-    CONF_WATCHDOG_POLLS, DEFAULT_PORT, DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS, DOMAIN)
+    CONF_HUB_POWER_SWITCH, CONF_KEY, CONF_POWER_OFF_REPEATS, CONF_SETS, CONF_SHOW_ALL_SONGS, CONF_WATCHDOG_COOLDOWN,
+    CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS, DEFAULT_PORT, DEFAULT_POWER_OFF_REPEATS,
+    DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS, DOMAIN)
 from .const import (
     CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
     CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
@@ -71,6 +72,7 @@ class OOLOptionsFlow(OptionsFlow):
             if not errors:
                 data[CONF_WATCHDOG_POLLS] = int(data.get(CONF_WATCHDOG_POLLS, DEFAULT_WATCHDOG_POLLS))
                 data[CONF_WATCHDOG_COOLDOWN] = int(data.get(CONF_WATCHDOG_COOLDOWN, DEFAULT_WATCHDOG_COOLDOWN_MINUTES))
+                data[CONF_POWER_OFF_REPEATS] = int(data.get(CONF_POWER_OFF_REPEATS, DEFAULT_POWER_OFF_REPEATS))
                 self._data = {**self.config_entry.options, **data}
                 return await self.async_step_lights()
             opts.update(user_input)
@@ -92,6 +94,9 @@ class OOLOptionsFlow(OptionsFlow):
                                                         unit_of_measurement="min")),
                 vol.Optional(CONF_SETS, default=opts.get(CONF_SETS, "")):
                     TextSelector(TextSelectorConfig(multiline=True)),
+                vol.Required(CONF_POWER_OFF_REPEATS,
+                             default=int(opts.get(CONF_POWER_OFF_REPEATS, DEFAULT_POWER_OFF_REPEATS))):
+                    NumberSelector(NumberSelectorConfig(min=1, max=5, step=1, mode=NumberSelectorMode.BOX)),
             }),
         )
 

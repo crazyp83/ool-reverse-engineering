@@ -295,6 +295,10 @@ CONF_HOMEKIT_SYNC = "homekit_sync_bridge"   # HomeKit Bridge name to keep in syn
 SERVICE_APPLY_THEME = "apply_theme"
 SERVICE_RUN_COUNTDOWN = "run_countdown"
 
+# ---- 0.7.2: repeated power-off (projector may miss a single RF off)
+CONF_POWER_OFF_REPEATS = "power_off_repeats"
+DEFAULT_POWER_OFF_REPEATS = 3
+
 # ---- 0.7.0: Random Frenzy, hub-not-serving repair
 SERVICE_RANDOM_FRENZY = "random_frenzy"
 SERVICE_CHRISTMAS_FRENZY = "christmas_frenzy"
