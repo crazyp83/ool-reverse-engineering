@@ -6,6 +6,7 @@ All notable changes to the Home Assistant integration are listed here.
 
 - **Repeated power-off.** Turning the lights off (the light entity, All Off, a restore back to off, and the xLights/FPP bridge off channel) now sends the same normal off frame (`a6 09 00`) three times in one session, about a second apart, with `af` keepalives so the connection is never quiet for more than 0.7 s. The official app has no separate projector off; the hub then sends one unacknowledged wireless off to every paired device, and a projector can miss that single shot. Repeats give it more chances. Turning the lights on is still a single command. Mid-flash and show-step offs stay a single frame so their timing is unchanged. The repeat count is an option (**Off command repeats**, default 3, range 1–5) and can be changed without reloading.
 - **Docs.** README and the Home Assistant guide now match 0.7.2: Frenzy, repeated off, the seven everyday HomeKit tiles, and the known limits (one client at a time, ~20 ms/frame floor, no per-device addressing).
+- **About.** The README now says this is a personal hobby project, and that Grok Bot helped create and test the integration.
 
 ## 0.7.1 — 2026-12-06
 

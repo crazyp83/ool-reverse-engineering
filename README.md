@@ -78,6 +78,7 @@ The declared HACS minimum is Home Assistant **2026.3.0**, which is the version t
 | [docs/custom-functions.md](docs/custom-functions.md) | Can sets be addressed one by one (no), workarounds, and the designs behind flashes, shows, plugs, the watchdog, themes, music sync, the xLights bridge and Frenzy |
 | [docs/radio-plan.md](docs/radio-plan.md) | Parked RF work, gear list, sniffer sketch |
 | [docs/findings-log.md](docs/findings-log.md) | Dated log of discoveries and incidents |
+| [docs/hacs-submission.md](docs/hacs-submission.md) | How to submit this integration to the default HACS store (do not open the PR until the checklist is green) |
 | [docs/roadmap.md](docs/roadmap.md) | Open items and the path toward HACS / HA Core |
 
 A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assistant, no real hub) are in `tests/`.
@@ -96,4 +97,8 @@ A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assi
 
 ## Status
 
-Research and a working integration (**0.7.2**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. This repository is set up so it can later be submitted to the HACS default catalog; see the roadmap for what is still required.
+Research and a working integration (**0.7.2**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. Listing in the official Home Assistant integrations catalog is tabled for now. For the default HACS store, see [docs/hacs-submission.md](docs/hacs-submission.md).
+
+## About this project
+
+I built this as a personal hobby project so I could run Orchestra of Lights from Home Assistant. It is not affiliated with or endorsed by Gemmy. Grok Bot, an AI assistant, helped me create and test the integration.
