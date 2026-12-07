@@ -25,3 +25,4 @@ jobs:
           python3 tests/test_extras.py
           python3 tests/test_homekit_sync.py
           python3 tests/test_shows.py
+          python3 tests/test_frenzy.py

@@ -18,6 +18,7 @@ import contextlib
 import datetime as _dt
 import json
 import logging
+import random
 import re
 import time
 from dataclasses import dataclass, field
@@ -55,6 +56,13 @@ FLASH_MAX_AGE = 10.0       # a queued flash older than this is dropped
 FLASH_MAX_TOTAL = 30.0     # seconds
 
 MODE_THEME, MODE_COLOR = "theme", "color"
+
+# ---- Random Frenzy (0.7.0): random built-in theme + effect combos, one persistent session
+FRENZY_NAME = "Random Frenzy"
+FRENZY_MIN_INTERVAL = 0.25    # seconds between hops: the fastest the hub took cleanly in the 2026-12-06 hop test (80/80 at 0.25 s); FRAME_INTERVAL is the same floor
+FRENZY_MAX_INTERVAL = 30.0
+FRENZY_DEFAULT_INTERVAL = 1.0   # 3, 2, 1, 0.5 and 0.25 s were all accepted; 1 s is the default because each hop restarts the theme animation
+FRENZY_MAX_SECONDS = 3600.0   # a frenzy that nobody stops ends itself after an hour (and restores the look)
 
 
 class ShowError(ValueError):
@@ -560,12 +568,13 @@ class Show:
     repeat: int = 1
     max_duration: float = DEFAULT_SHOW_SECONDS
     source: str = "service"
+    frenzy: "Frenzy | None" = None      # set for Random Frenzy: the hops are generated live instead of listed as steps
 
     def songs(self) -> list[int]:
         return [s.value for s in self.steps if s.action == "play_song"]
 
     def estimated_seconds(self) -> float | None:
-        if any(s.at_time for s in self.steps):
+        if self.frenzy is not None or any(s.at_time for s in self.steps):
             return None
         t = 0.0
         for s in self.steps:
@@ -585,6 +594,69 @@ class Show:
                 "estimated_seconds": self.estimated_seconds(),
                 "uses_clock_times": any(s.at_time for s in self.steps),
                 "songs": [sid + 1 for sid in self.songs()], "playable": ok, "reason": reason}
+
+
+# ------------------------------------------------------------------ random frenzy
+def frenzy_pool() -> list[tuple[int, int]]:
+    """Every built-in theme + effect combination Random Frenzy may pick, all valid for the hub:
+    the four preset shows (Lightshow only), Multichange and the two/three-colour combos and solid colours (all five effects),
+    and the holiday themes (effects 0-3 only). Plain whites (themes 5-10) are left out: they look washed out in a frenzy."""
+    out: list[tuple[int, int]] = []
+    for tid in sorted(c.THEMES):
+        if 5 <= tid <= 10:
+            continue
+        if tid in c.PRESET_THEMES:
+            out.append((tid, 4))
+        elif tid in c.HOLIDAY_THEMES:
+            out.extend((tid, eid) for eid in range(4))
+        else:
+            out.extend((tid, eid) for eid in range(5))
+    return out
+
+
+def next_frenzy_combo(rng: random.Random, prev: tuple[int, int] | None,
+                      pool: list[tuple[int, int]] | None = None) -> tuple[int, int]:
+    """A random combo that is never the same as the previous one, and never even the same theme (so every hop is a visible change)."""
+    pool = pool or frenzy_pool()
+    choices = [x for x in pool if prev is None or (x != prev and x[0] != prev[0])]
+    return rng.choice(choices)
+
+
+def clamp_frenzy_interval(value) -> float:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        v = FRENZY_DEFAULT_INTERVAL
+    return round(max(FRENZY_MIN_INTERVAL, min(FRENZY_MAX_INTERVAL, v)), 2)
+
+
+class Frenzy:
+    """Live settings and counters of a running Random Frenzy. `interval` is read before every hop, so the number entity
+    changes the speed of a frenzy that is already running."""
+
+    def __init__(self, interval: Callable[[], float] | float = FRENZY_DEFAULT_INTERVAL, seed: int | None = None) -> None:
+        self._interval = interval
+        self.rng = random.Random(seed)
+        self.pool = frenzy_pool()
+        self.hops = 0
+        self.last: tuple[int, int] | None = None
+        self.history: list[tuple[int, int]] = []     # kept short, for the tests and diagnostics
+
+    def interval(self) -> float:
+        return clamp_frenzy_interval(self._interval() if callable(self._interval) else self._interval)
+
+    def pick(self) -> tuple[int, int]:
+        combo = next_frenzy_combo(self.rng, self.last, self.pool)
+        self.last = combo
+        self.hops += 1
+        self.history = (self.history + [combo])[-20:]
+        return combo
+
+
+def frenzy_show(interval: Callable[[], float] | float = FRENZY_DEFAULT_INTERVAL, seed: int | None = None) -> Show:
+    return Show(name=FRENZY_NAME, steps=[], description="Hops between random built-in theme and effect combinations",
+                restore=True, repeat=1, max_duration=FRENZY_MAX_SECONDS, source="frenzy",
+                frenzy=Frenzy(interval, seed))
 
 
 def _num(v, what: str, lo: float, hi: float) -> float:
@@ -789,6 +861,27 @@ class ShowRun:
         await h.idle(0.3)
         self.queue.on_state(await h.status())
 
+    async def _frenzy(self, h: Held, fz: "Frenzy", t0: float) -> bool:
+        """Hop between random combos on an absolute schedule, in the one session we hold. h.send spaces state frames
+        0.25 s apart and h.idle sends a keepalive every 0.7 s, so the session is never quiet. Returns True when stopped."""
+        clock = h.clock
+        next_at = clock()
+        while True:
+            if self._stop.is_set():
+                return True
+            if clock() - t0 > self.show.max_duration:
+                self.stop_reason = self.stop_reason or "max_duration"
+                return True
+            if clock() - next_at > 1.0:
+                next_at = clock()          # fell behind (slow hub or event loop): resume the beat, do not burst
+            if not await h.idle(next_at - clock(), self._stop):
+                return True
+            await h.send(p.body_theme(*fz.pick()))
+            self.frame_times.append(clock() - t0)
+            if len(self.frame_times) > 2000:
+                del self.frame_times[:1000]
+            next_at += fz.interval()
+
     async def _run(self, h: Held) -> dict:
         loop_clock = h.clock
         before = await h.status()
@@ -801,7 +894,10 @@ class ShowRun:
         rgb = before.rgb
         bright = before.brightness or 100
         stopped = False
-        for rep in range(self.show.repeat):
+        frenzy = self.show.frenzy
+        if frenzy is not None:
+            stopped = await self._frenzy(h, frenzy, t0)
+        for rep in range(0 if frenzy is not None else self.show.repeat):
             t_rep = loop_clock() - t0
             for i, st in enumerate(self.show.steps):
                 self.step_index = i
@@ -871,6 +967,9 @@ class ShowRun:
                 break
         out: dict = {"frames": h.frames, "late_steps": h.late, "seconds": round(loop_clock() - t0, 2),
                      "steps_done": self.step_index + 1}
+        if frenzy is not None:
+            out["hops"] = frenzy.hops
+            out["steps_done"] = 0
         if self.restore:
             cur = await h.status()
             bodies = restore_bodies(snap, cur, self.queue.mode)
@@ -984,3 +1083,40 @@ class Watchdog:
             return "switch_failed"
         finally:
             self._cycling = False
+
+
+# ------------------------------------------------------------------ hub health (repair when the hub stops serving)
+class HubHealth:
+    """Tells the user to power-cycle the hub when connects keep being refused (or accepted and never answered).
+
+    The hub's TCP server can die while the hub still answers pings (found 2026-12-06: one idle connection plus a second client
+    retrying locks it up; see docs/findings-log.md section 12). Nothing but a power cycle clears it. A poll that fails like that
+    ("refused" or "silent", see OOLConnectionError.kind) counts; one that merely times out (hub off or off the network) does
+    not, and any good session resets the count. After `threshold` such polls in a row `on_stuck()` is called once; when the hub
+    answers again `on_ok()` is called once."""
+
+    def __init__(self, *, threshold: int = 3, on_stuck: Callable[[], None] | None = None,
+                 on_ok: Callable[[], None] | None = None) -> None:
+        self.threshold = max(1, int(threshold))
+        self.on_stuck = on_stuck or (lambda: None)
+        self.on_ok = on_ok or (lambda: None)
+        self.consecutive = 0
+        self.stuck = False
+
+    def record_failure(self, kind: str) -> None:
+        if kind not in ("refused", "silent"):
+            self.consecutive = 0         # timed out / dropped mid-session: not this problem
+            return
+        self.consecutive += 1
+        if self.consecutive >= self.threshold and not self.stuck:
+            self.stuck = True
+            self.on_stuck()
+
+    def record_success(self) -> None:
+        self.consecutive = 0
+        if self.stuck:
+            self.stuck = False
+            self.on_ok()
+
+    def as_dict(self) -> dict:
+        return {"refused_in_a_row": self.consecutive, "threshold": self.threshold, "repair_open": self.stuck}

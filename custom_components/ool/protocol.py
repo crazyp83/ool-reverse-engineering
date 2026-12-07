@@ -33,11 +33,25 @@ class OOLError(Exception):
 
 class OOLConnectionError(OOLError):
     """Hub unreachable, busy (another client holds the socket) or dropped us. `stage` is "connect" when the TCP connect itself was refused or timed out
-    (the hub's port is not answering), otherwise "session"."""
+    (the hub's port is not answering), otherwise "session".
 
-    def __init__(self, msg: str = "", stage: str = "session") -> None:
+    `kind` says what the failure looks like from the network side:
+      "unreachable"  the connect timed out or there is no route: the hub (or the network) is off.
+      "refused"      the host answered but the hub's control port refused or reset us, or accepted and hung up before
+                     replying. The hub's TCP server has stopped; this is the state the idle-holder lock-up leaves it in
+                     (docs/findings-log.md section 12). Only a power cycle clears it.
+      "silent"       the connection was accepted but the hub never answered the handshake (another client holds the hub).
+      "dropped"      the session was working and then ended."""
+
+    def __init__(self, msg: str = "", stage: str = "session", kind: str = "dropped") -> None:
         super().__init__(msg)
         self.stage = stage
+        self.kind = kind
+
+    @property
+    def hub_not_serving(self) -> bool:
+        """The hub answers on the network but its control port does not (refused, or accepted and silent)."""
+        return self.kind in ("refused", "silent")
 
 
 class OOLAuthError(OOLError):
@@ -542,12 +556,17 @@ def parse_device_list(body: bytes) -> OOLDevices | None:
 
 # ------------------------------------------------------------------ session
 SESSION_GAP = 1.0       # seconds the hub is left alone between sessions (a burst of reconnects wedged it)
-FAILURE_GAP = 5.0       # ... and after a failed/refused session
+FAILURE_GAP = 5.0       # ... and after a failed/refused/unanswered session (5 s, then 10 s, then 15 s while it keeps failing)
+FAILURE_GAP_STEPS = 3   # the gap grows to FAILURE_GAP * FAILURE_GAP_STEPS
+MAX_IDLE = 0.7          # a connected session never goes longer than this without sending a frame (the hub drops quiet clients at ~2 s;
+                        # a client that sits idle next to a second client is what locked the hub up in the 2026-12-06 stress test)
 
 
 class _Session:
     # monotonic time before which no new session to a host may open (shared by every session in the process)
     _not_before: dict[str, float] = {}
+    # consecutive failed sessions per host (reset by a session that completes cleanly); drives the growing failure gap
+    _fail_streak: dict[str, int] = {}
 
     def __init__(self, host: str, port: int, timeout: float) -> None:
         self.host, self.port, self.timeout = host, port, timeout
@@ -556,6 +575,19 @@ class _Session:
         self._buf = b""
         self._frames: list[bytes] = []
         self._failed = False
+        self._last_tx: float | None = None
+        self._opened_failed = False
+        self.got_reply = False  # the hub has sent us at least one byte on this connection
+        self.max_idle = 0.0     # longest stretch this session went without sending (checked by the tests)
+
+    @classmethod
+    def failure_gap(cls, host: str) -> float:
+        return FAILURE_GAP * max(1, min(FAILURE_GAP_STEPS, cls._fail_streak.get(host, 0)))
+
+    @classmethod
+    def note_failure(cls, host: str, loop_time: float) -> None:
+        cls._fail_streak[host] = cls._fail_streak.get(host, 0) + 1
+        cls._not_before[host] = max(cls._not_before.get(host, 0.0), loop_time + cls.failure_gap(host))
 
     async def open(self) -> None:
         loop = asyncio.get_running_loop()
@@ -567,18 +599,25 @@ class _Session:
                 asyncio.open_connection(self.host, self.port), self.timeout)
         except (OSError, asyncio.TimeoutError) as err:
             self._failed = True
-            self._not_before[self.host] = loop.time() + FAILURE_GAP
-            raise OOLConnectionError(f"cannot connect to {self.host}:{self.port}: {err}", stage="connect") from err
+            self.note_failure(self.host, loop.time())
+            self._opened_failed = True
+            kind = "refused" if isinstance(err, (ConnectionRefusedError, ConnectionResetError)) else "unreachable"
+            raise OOLConnectionError(f"cannot connect to {self.host}:{self.port}: {err}", stage="connect", kind=kind) from err
+        self._last_tx = loop.time()
 
     async def send(self, body: bytes, permit: DangerPermit | None = None) -> None:
         guard(body, permit)
         assert self._w
+        loop = asyncio.get_running_loop()
+        if self._last_tx is not None:
+            self.max_idle = max(self.max_idle, loop.time() - self._last_tx)
         try:
             self._w.write(wire(body))
+            self._last_tx = loop.time()
             await asyncio.wait_for(self._w.drain(), self.timeout)
         except (OSError, asyncio.TimeoutError) as err:
             self._failed = True
-            raise OOLConnectionError(f"send failed: {err}") from err
+            raise OOLConnectionError(f"send failed: {err}", kind="dropped" if self.got_reply else "refused") from err
 
     async def _pump(self, timeout: float) -> bool:
         assert self._r
@@ -588,10 +627,11 @@ class _Session:
             return False
         except OSError as err:
             self._failed = True
-            raise OOLConnectionError(f"read failed: {err}") from err
+            raise OOLConnectionError(f"read failed: {err}", kind="dropped" if self.got_reply else "refused") from err
         if not data:
             self._failed = True
-            raise OOLConnectionError("hub closed the connection")
+            raise OOLConnectionError("hub closed the connection", kind="dropped" if self.got_reply else "refused")
+        self.got_reply = True
         fr, self._buf = split_frames(self._buf + data)
         self._frames += fr
         return True
@@ -622,8 +662,12 @@ class _Session:
                 pass
         self._r = self._w = None
         loop = asyncio.get_running_loop()
-        gap = FAILURE_GAP if self._failed else SESSION_GAP
-        self._not_before[self.host] = max(self._not_before.get(self.host, 0.0), loop.time() + gap)
+        if self._failed:
+            if not self._opened_failed:      # a failed connect already counted itself in open()
+                self.note_failure(self.host, loop.time())
+        else:
+            self._fail_streak[self.host] = 0
+            self._not_before[self.host] = max(self._not_before.get(self.host, 0.0), loop.time() + SESSION_GAP)
 
 
 
@@ -656,6 +700,11 @@ class OOLClient:
         await s.wait_for(lambda f: f[:1] == bytes([OP_SET]), 1.0)
         await s.send(body_auth_probe())
         await s.wait_for(lambda f: f[:1] == bytes([OP_AUTH]), 1.0)
+        if not s.got_reply:
+            # Connected, but two frames went unanswered for 2 s. A hub that is serving someone else (or whose TCP server is
+            # stuck) behaves like this. Give up now, close cleanly and back off; never sit on the connection.
+            raise OOLConnectionError("the hub accepted the connection but did not answer (another client may be holding it)",
+                                     kind="silent")
         await s.send(body_auth_key(self.key))
         r = await s.wait_for(lambda f: f[:2] == bytes([OP_AUTH, 0x01]), 1.0)
         if r is not None and len(r) >= 3 and r[2] != 0x01:
