@@ -107,7 +107,7 @@ Every hub write (light, speaker, selects, timer, flashes, shows, danger-zone act
 Before a temporary action the integration saves what was showing: power, theme and effect or colour and brightness, music (playing song, paused or idle) and volume. Afterwards it puts back only what changed, in this order: volume, music, look, then power off last. Notes:
 
 - The hub's status does not say whether a colour or a theme is showing, so the integration remembers which kind it last sent. After a restart it assumes a theme until it sends something.
-- A colour or theme frame turns the lights on by itself, so restoring an "off" state briefly shows the old look before power goes off.
+- A colour or theme frame turns the lights on by itself, so restoring an "off" state briefly shows the old look before power goes off. Since 0.7.2 that final off is repeated like any other off command, so a projector is given more than one chance to hear it.
 - The hub has no stop frame or seek. A song that was playing is restarted from the beginning; a song started by a show is paused, which the speaker reports as *paused*, not *idle*.
 
 ### `ool.flash`
@@ -210,6 +210,16 @@ The same hop show as Random Frenzy, limited to Christmas colours: Christmas Ligh
 - **Start:** the **Christmas Frenzy** input on the **OOL Shows** tile (last in the list, so the other inputs keep their numbers); `script.ool_christmas_frenzy` (kept off the HomeKit bridge); the service `ool.christmas_frenzy`; or `ool.random_frenzy` with `pool: christmas`.
 - **Speed:** it shares the **Frenzy hop interval** number and defaults to 0.25 seconds when you start it without an interval. Changing the number while it runs still takes effect at the next hop.
 - Stop, brightness and how it talks to the hub are the same as Random Frenzy.
+
+### Repeated off (0.7.2)
+
+The official app's off button sends the same global command Home Assistant always did (`a6 09 00`). The hub then sends one unacknowledged wireless off to every paired device at once, and never checks whether each one heard it. A projector (for example a Projection Set of 3) can miss that single shot and stay on while the strings go off and the hub itself reports off.
+
+Since 0.7.2, turning the lights off sends that same normal off frame three times in one session, about a second apart, with a keepalive every 0.7 seconds in the gaps so the hub is never left quiet. Turning the lights on is still a single command. The same repeats apply to All Off (it calls `light.turn_off`), to putting a saved "off" look back after a show or flash, and to the xLights/FPP bridge off channel. Mid-flash blinks and a show step that says `power: false` stay a single frame, so their timing does not change. **OOL Shows** off is still Stop Show and leaves the lights on. The hub's own daily timer is firmware-side and is unchanged.
+
+The repeat count is the **Off command repeats** option (default 3, range 1–5). Changing it does not reload the integration.
+
+If the projector still stays on after a repeated off, the hub cannot turn it off reliably; a smart plug on the projector's power adapter is the fallback (see [custom-functions.md](custom-functions.md)).
 
 ### If the hub stops answering (0.7.0)
 
