@@ -2,6 +2,10 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.7.1 — 2026-12-06
+
+- **Christmas Frenzy.** Like Random Frenzy, but only Christmas-coloured looks: Christmas LightShow (Lightshow only — it is a preset), Warm White, Soft White, Antique White, Incandescent White, Gold, Red, Golden Yellow, Green, Red & White, Red & Green, and Red, White & Chartreuse, each with every effect the hub allows for that theme (56 combinations). Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange, cool whites, orange, pink/blue/turquoise combos and the other holidays are left out. It reuses the same held-session engine (no back-to-back repeats, keepalive every 0.7 s, ends after one hour, restores on stop). Start it from the new **Christmas Frenzy** input on the OOL Shows tile (last in the list), `script.ool_christmas_frenzy` (kept off the HomeKit bridge), the service `ool.christmas_frenzy`, or `ool.random_frenzy` with `pool: christmas`. It shares the **Frenzy hop interval** number and defaults to 0.25 s.
+
 ## 0.7.0 — 2026-12-06
 
 - **Random Frenzy.** A show that hops between random built-in theme and effect combinations (167 valid ones: the four preset shows, Multichange, every solid colour and colour combination with all five effects, and the holiday themes with their four effects; no plain whites), never the same combo or even the same theme twice in a row. It runs in one held session, keepalives every 0.7 s between hops, so the hub is never left quiet. Hop interval 0.25-30 s, default 1 s, set with the new **Frenzy hop interval** number (changes a running frenzy at the next hop) or the `interval` field of the new `ool.random_frenzy` service. Start it from the new **Random Frenzy** input on the OOL Shows tile (last in the list, so the other inputs keep their numbers) or with `script.ool_random_frenzy` (example in `examples/homekit_scenes.yaml`, for Siri through Home Assistant). Stop Show, turning OOL Shows off, picking another show or any other command stops it and puts the earlier look back; it also ends itself after one hour.

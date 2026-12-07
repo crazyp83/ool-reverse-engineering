@@ -148,3 +148,12 @@ ool_random_frenzy:
   mode: single
   sequence:
     - action: ool.random_frenzy
+
+ool_christmas_frenzy:
+  alias: Christmas Frenzy
+  icon: mdi:pine-tree
+  description: Like Random Frenzy, but only Christmas-coloured looks (Christmas LightShow, red, green, gold, warm whites, and the red/green/white combinations). Defaults to a hop every 0.25 s; speed is the shared "Frenzy hop interval" number after that. Stop with "Stop Show", by picking another show, or by turning OOL Shows off. Keep this script off the HomeKit bridge; Apple Home starts it from the OOL Shows tile (Christmas Frenzy input).
+  mode: single
+  sequence:
+    - action: ool.christmas_frenzy
+
