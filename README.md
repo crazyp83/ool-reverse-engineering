@@ -1,10 +1,10 @@
-# Orchestra of Lights (unofficial) — local control
+# Orchestra of Lights (unofficial)
 
-Open tools for the Orchestra of Lights hub made by Gemmy: a documented local TCP protocol and a Home Assistant custom integration (domain `ool`).
+Unofficial Home Assistant integration and reverse-engineering notes for the Gemmy Orchestra of Lights system (domain `ool`). This repository documents the hub's local TCP protocol and ships a custom component for local control.
 
-> **Not affiliated with Gemmy.** This is an independent, community project. It is not made, endorsed, sponsored or supported by Gemmy Industries. "Orchestra of Lights" and "Gemmy" are trademarks of their owner and are used here only to say which product this works with. The icons and logo in this repository are original artwork, not Gemmy's.
+> **Not affiliated with Gemmy.** This is an independent, community project. It is not made, endorsed, sponsored, or supported by Gemmy Industries. "Orchestra of Lights" and "Gemmy" are trademarks of their owner and are used here only to say which product this works with. Gemmy's firmware, mobile apps, and trademarks are not included and remain theirs. The icons and logo in this repository are original artwork, not Gemmy's.
 
-This project is **not affiliated with, endorsed by, or supported by Gemmy Industries**. Orchestra of Lights is a trademark of its owner. Gemmy's firmware, mobile apps, and trademarks are not included here and remain theirs. The work was done for **interoperability** — so the hub, speakers, and light shows can be controlled from open home-automation tools.
+The work was done for **interoperability**, so the hub, speakers, and light shows can be controlled from open home-automation tools. Code is under the [MIT License](LICENSE). Documentation and the original brand images are under [CC BY 4.0](docs/LICENSE).
 
 ## Disclaimer
 
@@ -14,7 +14,7 @@ Use this at your own risk. Talking to the hub with unofficial software can chang
 
 Against hub firmware **5.8.3** (radio version 4) the local protocol and integration can:
 
-- Turn the show on and off
+- Turn the show on and off (since 0.7.2, off is repeated in one session so a projector is more likely to hear it)
 - Select all 44 official themes and the five effect styles
 - Set color and brightness
 - Play, pause, and resume the built-in songs, set volume, and choose loop or random. Songs 7–12 appear only when an Operation 2 speaker is paired, or the Show all 12 songs option is on
@@ -28,9 +28,21 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Apply holiday themes (Christmas through Thanksgiving, plus Game Day in your team colours) to the display and to optional Hue/WLED lights, with a Holiday theme sensor and an optional auto-holiday mode
 - Pulse Hue/WLED lights in tempo with OOL songs (off by default), run countdowns to any time (`ool.run_countdown`), and block music during quiet hours
 - Take a whole-display colour from xLights or FPP over DDP or E1.31 (off by default; one colour, at most 4 changes a second)
-- Siri / Apple Home scenes (Start Light Show, Party Mode, Movie Night, Holiday Theme, Stop Show), and a HomeKit Bridge list that follows new entities without re-pairing
+- Run **Random Frenzy** and **Christmas Frenzy**, which hop between built-in looks in one held session
+- Expose seven everyday Apple Home tiles (the light, the speaker, Shuffle, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** picker) plus Siri scene scripts, without re-pairing when entities change
 
 Internet access is not required for day-to-day control. Optionally blocking the hub's internet access — with whatever firewall, parental-control, or DNS tool you already use — is a reasonable hardening step; local control keeps working.
+
+## Known limitations
+
+- The hub accepts **one TCP client at a time** and drops a quiet client after about two seconds. Home Assistant opens a short session, then disconnects. If the official app will not connect, wait a moment and try again. Close the official app before you add or reload the integration.
+- On the wire, colour and theme frames have a practical floor of about **20 ms** each (roughly 45–50 frames a second in a held session). The integration caps shows at 4 frames a second, well below that.
+- The hub **cannot address one set**: every command goes to every paired light. Use smart plugs per set for separate on/off. Colour and theme stay the same on every powered set.
+- Playing a song can **turn the lights on**. Pausing music does not turn them off.
+- The hub has **no stop** frame; the app's stop is pause. Resume is `aa 00 00 01 03`.
+- Leave a **gap of at least one second** between hub sessions. A burst of rapid reconnects has locked a hub's control port until it was power-cycled.
+- Do not send `a6 0c` (Reset All Lights) or bind/unbind frames unless you mean to. A bare reset has unpaired almost every device on a hub under test.
+- Firmware update (`a6 bb`) is never sent.
 
 ## Hardware in brief
 
@@ -38,7 +50,7 @@ The 2024 "V2" hub (FCC ID [GPO883047B](https://fccid.io/GPO883047B)) is an **ESP
 
 ## Home Assistant integration
 
-This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
+Version **0.7.2**. This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
 
 1. Read [docs/ool-user-guide.md](docs/ool-user-guide.md) for first-time hub setup in the official app, the hub password, and how to find the hub's address.
 2. Install the integration with [HACS](docs/home-assistant.md#install) (custom repository, until it is a default) or by copying `custom_components/ool` into your Home Assistant `custom_components` directory — that is `/config/custom_components/ool` on OS and Supervised, or the equivalent config folder on Container and Core. Restart, then add **Orchestra of Lights (unofficial)**.
@@ -46,19 +58,9 @@ This works on Home Assistant OS, Supervised, Container, and Core. The usual path
 
 The Home Assistant host must be able to open **TCP port 8087** to the hub. That is typically the same LAN or VLAN; if they are on different segments, allow that port between them. A DHCP reservation in your router (any brand) keeps the address stable, but it is not required if you use a hostname that already stays current.
 
-You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, a Show select, flash, show, theme and countdown services, a Holiday theme sensor, optional Hue/WLED music sync, an optional xLights/FPP bridge, optional per-set plug switches and hub watchdog, and optional HomeKit exposure with Siri scenes. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
+You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, a Show select, flash, show, theme, countdown and Frenzy services, a Holiday theme sensor, optional Hue/WLED music sync, an optional xLights/FPP bridge, optional per-set plug switches and hub watchdog, and optional HomeKit exposure with the seven everyday tiles and Siri scenes. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
 
 The declared HACS minimum is Home Assistant **2026.3.0**, which is the version that loads brand images from `custom_components/ool/brand/`.
-
-## Safety notes
-
-- The hub accepts **one TCP client at a time** and drops a quiet client after about two seconds. Home Assistant opens a short session, then disconnects. If the official app will not connect, wait a moment and try again.
-- Playing a song can **turn the lights on**. Pausing music does not turn them off.
-- The hub has **no stop** frame; the app's stop is pause. Resume is `aa 00 00 01 03`.
-- Leave a **gap of at least one second** between hub sessions. A burst of rapid reconnects has locked a hub's control port until it was power-cycled. The integration sends everything through one queue and caps shows at 4 frames a second.
-- The hub **cannot address one set**: every command goes to every paired light. Use smart plugs per set for separate on/off.
-- Do not send `a6 0c` (Reset All Lights) or bind/unbind frames unless you mean to. A bare reset has unpaired almost every device on a hub under test.
-- Firmware update (`a6 bb`) is never sent.
 
 ## Documentation
 
@@ -72,8 +74,8 @@ The declared HACS minimum is Home Assistant **2026.3.0**, which is the version t
 | [docs/pairing.md](docs/pairing.md) | Device list, scan, bind, unbind, reset |
 | [docs/network-and-cloud.md](docs/network-and-cloud.md) | Cloud endpoints, OTA, MQTT, isolating the hub |
 | [docs/ool-user-guide.md](docs/ool-user-guide.md) | Official-app setup, password, finding the hub, themes, songs, and official links |
-| [docs/home-assistant.md](docs/home-assistant.md) | Install (all HA install types), entities, services, themes, music sync, countdowns, quiet hours, xLights/FPP bridge, automations, HomeKit and Siri scenes, troubleshooting |
-| [docs/custom-functions.md](docs/custom-functions.md) | Can sets be addressed one by one (no), workarounds, and the designs behind flashes, shows, plugs, the watchdog, themes, music sync and the xLights bridge |
+| [docs/home-assistant.md](docs/home-assistant.md) | Install (all HA install types), entities, services, Frenzy, themes, music sync, countdowns, quiet hours, xLights/FPP bridge, automations, HomeKit tiles and Siri scenes, troubleshooting |
+| [docs/custom-functions.md](docs/custom-functions.md) | Can sets be addressed one by one (no), workarounds, and the designs behind flashes, shows, plugs, the watchdog, themes, music sync, the xLights bridge and Frenzy |
 | [docs/radio-plan.md](docs/radio-plan.md) | Parked RF work, gear list, sniffer sketch |
 | [docs/findings-log.md](docs/findings-log.md) | Dated log of discoveries and incidents |
 | [docs/roadmap.md](docs/roadmap.md) | Open items and the path toward HACS / HA Core |
@@ -90,8 +92,8 @@ A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assi
 ## Related projects
 
 - **[HomeLab-jay/orchestra-of-lights-ha](https://github.com/HomeLab-jay/orchestra-of-lights-ha)** is an independent Home Assistant integration and command-line tool for the same hub (local TCP 8087, UDP discovery, and the app's cloud path). It was published first and its opcode list was a useful cross-check for this project's own app and firmware analysis. It does not cover pairing, bind, reset, or per-outlet work; this repository adds a danger-zone guard, the pairing and reset documentation, and the firmware and app analysis.
-- **Opcode result:** that project calls `aa 00 00 01 03` **resume**; an earlier version of these notes called it *stop*. The official app's source and a live check on a real hub (the hub reports `play_status` 3 after pause then `01 03`) agree with the other project, and this repository was corrected in 0.3.2. The app has no stop frame; its stop is pause.
+- **Opcode result:** that project calls `aa 00 00 01 03` **resume**; an earlier version of these notes called it *stop*. The official app and a live check on a real hub (the hub reports `play_status` 3 after pause, then `01 03`) agree with the other project, and this repository was corrected in 0.3.2. The app has no stop frame; its stop is pause.
 
 ## Status
 
-Research and a working integration as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. This repository is set up so it can later be submitted to the HACS default catalog; see the roadmap for what is still required.
+Research and a working integration (**0.7.2**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. This repository is set up so it can later be submitted to the HACS default catalog; see the roadmap for what is still required.

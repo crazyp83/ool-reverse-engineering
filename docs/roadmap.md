@@ -14,7 +14,7 @@
 - Optional: a read-only UI for the full paired-device table beyond the count and attributes already exposed.
 - Event-based arrival automations need a presence source; they are out of scope for this integration alone.
 
-`scan_and_bind_all` is implemented in 0.3.0 and covered by offline fake-hub tests. It has not been run against a live hub in this snapshot.
+`scan_and_bind_all` is implemented in 0.3.0 and covered by offline fake-hub tests. As of 0.7.2 it has not been run against a live hub.
 
 ## Path to the HACS / Home Assistant catalog
 

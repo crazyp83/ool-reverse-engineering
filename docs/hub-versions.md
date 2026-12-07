@@ -127,7 +127,7 @@ No images for 3.7.6 (Sep 2024; its APK bundles no hub image) and nothing in betw
 | `aa` command handler | sub-types 1, 2, 3, 5, `e0` timer, `e1` clock; unknown type → "Command 0xaa Error" [C: disassembly 0x400dd0cc] | restructured: length-prefixed frames processed in a loop (several frames per TCP read) | same; live: `aa 06` accepted |
 | 12-slot playlist (`aa 06`) | **absent** [C: dispatcher has no case 6] | not isolated; app gate says no (`> "5.7.2"`) [I] | present [C live] |
 | Extra tasks | `TestLine` task, ping check task, SNTP 60-min check, "STC" light-state check | n/a (names stripped) | n/a |
-| Password set | "Set Password Error, lenght less than 6" (min 6 chars on set) | not checked | not checked |
+| Password set | "Set Password Error, lenght less than 6" ([sic]; min 6 chars on set) | not checked | not checked |
 | Code size | – | 5.8.3 is +2.4 KB of code vs 5.7.2 overall; the app-code region is almost the same size (18 221 vs 18 216 disassembly lines); no new strings; the DRAM growth is Wi-Fi PHY-library layout [C] | – |
 
 The 5.7.2 → 5.8.3 delta is small: no new strings, no new opcodes visible at string level; a function-level diff needs a decompiled 5.7.2 (not done) [U].
@@ -253,10 +253,10 @@ Not done / needs more: function-level diff of 5.7.2 vs 5.8.3 (needs a Ghidra pas
 | Hub | Verdict | Why |
 |---|---|---|
 | Gen 2b on **5.8.3** (reference hub, Ethernet, label GPO883047B) | **known** | live-tested end to end |
-| Gen 2 on **5.7.2** | likely | same rebuilt firmware lineage. Integration 0.3.4 uses the 6-slot playlist frame, matching the app (`> "5.7.2"`) |
+| Gen 2 on **5.7.2** | likely | same rebuilt firmware lineage. Since 0.3.4 the integration uses the 6-slot playlist frame, matching the app (`> "5.7.2"`) |
 | Gen 2a on **5.5.x–5.6.3** (2023 hub not yet updated) | likely for power/colour/theme/music/timer/clock/status (`aa` 1,2,3,5,e0,e1 and `a6`/`a5`/`a0`/`a1` families exist in 5.6.3). Playlist editing uses the 6-slot frame from 0.3.4 | disassembly of 5.6.3; integration fix |
 | **Op.2 hub 881995** | unknown, likely | no separate firmware image or internals; official notes treat it as able to play the new songs when an Op. 2 speaker is present |
-| Gen 1 **Tower 3.x** | unknown / untested | different SoC; port/opcodes unverified. 0.3.4 logs a warning and marks it untested if one is detected |
+| Gen 1 **Tower 3.x** | unknown / untested | different SoC; port/opcodes unverified. Since 0.3.4 the integration logs a warning and marks it untested if one is detected |
 
 ---------------------------------------------------------------------
 

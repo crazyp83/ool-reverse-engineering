@@ -1,4 +1,4 @@
-# Orchestra of Lights user guide (for Home Assistant)
+# Orchestra of Lights (unofficial) user guide
 
 This is a short, original guide for people who want to use the Home Assistant integration in this repository. It is **not** a copy of Gemmy's manuals. For official instructions, videos, and product lists, use the links at the end.
 
@@ -132,7 +132,7 @@ The hub sends every command to every paired light at once. Neither the official 
 
 A smart plug on the hub's own power adapter also lets Home Assistant restart a hub that stopped answering (the optional hub watchdog).
 
-## Holidays, other lights and Siri (Home Assistant 0.5.0)
+## Holidays, other lights and Siri (Home Assistant 0.5.0 and later)
 
 With the Home Assistant integration you can also:
 
@@ -140,7 +140,7 @@ With the Home Assistant integration you can also:
 - Make Hue or WLED lights pulse in time with the built-in songs (**Sync other lights to music**). It follows each song's tempo; the hub does not report the exact beat.
 - Run a countdown to Christmas morning, New Year or any time you pick.
 - Set quiet hours, during which songs will not start (lights still work).
-- Say "Hey Siri, turn on Party Mode" (or Start Light Show, Movie Night, Holiday Theme, Random Frenzy, Christmas Frenzy, Stop Show) once the example scripts are shared with Apple Home. In the Home app, open the **OOL Shows** tile and pick **Random Frenzy** or **Christmas Frenzy** (Christmas colours only, defaults to a hop every 0.25 s); turning the tile off (or picking another show) stops it.
+- Say "Hey Siri, turn on Party Mode" (or Start Light Show, Movie Night, Holiday Theme, Random Frenzy, Christmas Frenzy, Stop Show) once the example scripts are shared with Apple Home. The recommended everyday set in the Home app is seven tiles: the light, the speaker, Shuffle, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** picker. Open **OOL Shows** and pick **Random Frenzy** or **Christmas Frenzy** (Christmas colours only, defaults to a hop every 0.25 s); turning the tile off (or picking another show) stops it.
 - Drive the display's colour from xLights or Falcon Player as a single RGB prop. The whole display changes together and only a few times a second.
 
 The official app cannot connect while Home Assistant is running a show, a countdown, or an xLights session; it can again a few seconds after it ends.

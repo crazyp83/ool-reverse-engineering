@@ -268,4 +268,4 @@ Bind and unbind layouts are in [pairing.md](pairing.md). Cloud MQTT can carry th
 
 ## What this protocol does not do
 
-There is no per-bulb addressing and no pixel or frame streaming on TCP. The hub sends a short radio payload (theme, color, music, and so on); each device renders locally. Your own music on the speaker arrives over Bluetooth from a phone, not through the hub, so the hub cannot control it.
+There is no per-bulb addressing and no pixel or frame streaming on TCP. The hub sends a short radio payload (theme, color, music, and so on); each device renders locally. Colour and theme frames have a practical floor of about 20 ms each (about 45–50 frames a second in a held session). Your own music on the speaker arrives over Bluetooth from a phone, not through the hub, so the hub cannot control it.

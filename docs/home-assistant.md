@@ -1,6 +1,6 @@
 # Home Assistant integration
 
-Domain: `ool`. Version: **0.3.4**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
+Domain: `ool`. Version: **0.7.2**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
 
 ## Install
 
@@ -506,7 +506,7 @@ The **Shuffle** switch (on = Random, off = Loop) is used instead of the Music mo
   Then run **HomeKit: Reload** (`homekit.reload`). Keep the same `name` and `port`, or Home Assistant creates a new bridge that needs a new pairing. Removed tiles disappear in the Home app within a minute or so (force-close the app if they linger). You can then make real HomeKit scenes from the show-script switches, which work with Siri and Home automations.
 - **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to the everyday entities above (including Shuffle, not the Music mode select) plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds selects (playlist slots, Effect style, Show, Music mode), buttons, sensors, the danger-zone switch, or anything named like pairing, unpairing, reset, password or Wi-Fi. It keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
 
-HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. The recommended everyday set is about 6 hub entities plus your show scripts (well under the limit). If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
+HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. The recommended everyday set is the seven hub tiles (light, speaker, Shuffle, Bluetooth audio, hub timer, Sync other lights to music, and OOL Shows) plus your show scripts (well under the limit). If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
 
 ### Optional advanced example: republishing mDNS from a NAT container
 
@@ -528,6 +528,8 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 - Playlist editing and the timer are in the integration; the hub timer and HA automations will fight if both are enabled.
 - While a show runs, the integration holds the hub's only TCP slot, so the official app cannot connect. Stop the show (Show select > None) first.
 - Smart plugs give on/off per set only. Colour and theme are still the same on every set that is powered.
+- There is no per-device addressing on the hub. Every command goes to every paired light.
+- Colour and theme frames have a practical floor of about 20 ms each (measured in a held session). Shows in this integration are capped at 4 frames a second.
 
 ## Troubleshooting
 
