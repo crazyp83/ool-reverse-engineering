@@ -1,8 +1,13 @@
 name: Release
 
-# Run by hand (Actions > Release > Run workflow). Creates the tag and the GitHub release for the
-# version in custom_components/ool/manifest.json, with notes taken from CHANGELOG.md.
+# Runs on every push to main, and by hand (Actions > Release > Run workflow). Creates the tag and
+# the GitHub release for the version in custom_components/ool/manifest.json, with notes taken from
+# CHANGELOG.md. If a tag or release v<version> already exists, the job stops and exits cleanly
+# without creating anything, so repeated pushes do not produce duplicate releases.
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       previous:
@@ -17,20 +22,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check version and build notes
+      - name: Check version and whether it is already released
         id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(python3 -c "import json;print(json.load(open('custom_components/ool/manifest.json'))['version'])")
           grep -q "^## ${VERSION} " CHANGELOG.md || { echo "CHANGELOG.md has no section for ${VERSION}"; exit 1; }
-          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
-            echo "Tag v${VERSION} already exists"; exit 1
-          fi
-          awk -v from="## ${VERSION} " -v until="## ${{ inputs.previous }} " \
-            'index($0, from)==1 {on=1} index($0, until)==1 {on=0} on' CHANGELOG.md > notes.md
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "Tag v${VERSION} already exists; nothing to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "Release v${VERSION} already exists; nothing to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - name: Build notes
+        if: steps.meta.outputs.skip != 'true'
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          PREVIOUS="${{ inputs.previous }}"
+          PREVIOUS="${PREVIOUS:-0.4.0}"
+          awk -v from="## ${VERSION} " -v until="## ${PREVIOUS} " \
+            'index($0, from)==1 {on=1} index($0, until)==1 {on=0} on' CHANGELOG.md > notes.md
       - name: Zip the integration
+        if: steps.meta.outputs.skip != 'true'
         run: cd custom_components/ool && zip -r ../../ool.zip . -x "__pycache__/*"
       - name: Create tag and release
+        if: steps.meta.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

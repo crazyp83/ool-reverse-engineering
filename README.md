@@ -102,3 +102,5 @@ Research and a working integration (**0.7.2**) as of December 2026, tested again
 ## About this project
 
 I built this as a personal hobby project so I could run Orchestra of Lights from Home Assistant. It is not affiliated with or endorsed by Gemmy. Grok Bot, an AI assistant, helped me create and test the integration.
+
+If you find this useful, you can [sponsor the project on GitHub](https://github.com/sponsors/crazyp83).
