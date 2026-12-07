@@ -24,3 +24,4 @@ jobs:
           python3 tests/test_engine.py
           python3 tests/test_extras.py
           python3 tests/test_homekit_sync.py
+          python3 tests/test_shows.py

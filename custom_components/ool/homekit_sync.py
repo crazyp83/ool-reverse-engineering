@@ -4,13 +4,15 @@ Option **Keep HomeKit bridge in sync** names a HomeKit Bridge (its title, for ex
 "Orchestra of Lights:21063", or its name "Orchestra of Lights"). On start-up and whenever entities
 are added, removed or renamed, that bridge's `filter.include_entities` is rewritten to:
 
-  * everyday entities of this integration (the light, speaker, Music mode, Bluetooth audio,
+  * everyday entities of this integration (the light, speaker, Shuffle, Bluetooth audio,
     the hub timer, and Sync other lights to music), except the danger-zone switch and anything
     that could pair, unpair, reset or rewrite the hub, plus
-  * scripts and scenes whose entity id starts with `ool_` or whose name starts with "OOL",
   * plus whatever non-OOL entities were already on the list (they are left alone).
 
-Playlist slots, Effect style, Show, buttons, sensors and timer times are left off: HomeKit has no
+OOL scripts and scenes stay in Home Assistant (Siri via HA, automations) but are not
+added to HomeKit; the Shows media player is the one picker tile for those.
+
+Selects (playlist slots, Effect style, Show, Music mode), buttons, sensors and timer times are left off: HomeKit has no
 dropdown control, so each select becomes a "power strip" with one outlet per choice.
 
 Only the include list is touched; the bridge keeps its entry, its accessory ids and its pairing,
@@ -45,8 +47,8 @@ def is_homekit_clutter(entity_id: str) -> bool:
     domain, _, obj = entity_id.partition(".")
     if domain in SKIP_DOMAINS:
         return True
-    if domain == "select" and not obj.endswith("_music_mode"):
-        return True
+    if domain == "select":
+        return True   # HomeKit turns each select into a power strip; Music mode is a Shuffle switch
     return False
 
 
@@ -60,7 +62,7 @@ def is_ool_helper(entity_id: str, name: str | None) -> bool:
 
 def wanted_entities(ool_entities: Iterable[str], helpers: Iterable[tuple[str, str | None]]) -> list[str]:
     out = {e for e in ool_entities if not is_never_exposed(e) and not is_homekit_clutter(e)}
-    out |= {e for e, n in helpers if is_ool_helper(e, n) and not is_never_exposed(e)}
+    # scripts/scenes are not added; they stay in HA. Including them here would put 13 switches back on the bridge.
     return sorted(out)
 
 
