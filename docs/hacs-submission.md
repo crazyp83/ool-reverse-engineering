@@ -46,3 +46,5 @@ A GitHub sponsorship / donation link is not set up yet. When you have picked a p
 The HACS bot runs its own checks on the PR (description, topics, issues, license, `hacs.json`, manifest, brands, releases, and that you own the repo). Minor problems may be marked draft; major ones close the PR.
 
 Official instructions: [Include default repositories](https://www.hacs.xyz/docs/publish/include/).
+
+Topics were added in the GitHub About box on 2026-12-07 so Validate could be re-run.
