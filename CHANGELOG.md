@@ -2,6 +2,14 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.7.0 — 2026-12-06
+
+- **Random Frenzy.** A show that hops between random built-in theme and effect combinations (167 valid ones: the four preset shows, Multichange, every solid colour and colour combination with all five effects, and the holiday themes with their four effects; no plain whites), never the same combo or even the same theme twice in a row. It runs in one held session, keepalives every 0.7 s between hops, so the hub is never left quiet. Hop interval 0.25-30 s, default 1 s, set with the new **Frenzy hop interval** number (changes a running frenzy at the next hop) or the `interval` field of the new `ool.random_frenzy` service. Start it from the new **Random Frenzy** input on the OOL Shows tile (last in the list, so the other inputs keep their numbers) or with `script.ool_random_frenzy` (example in `examples/homekit_scenes.yaml`, for Siri through Home Assistant). Stop Show, turning OOL Shows off, picking another show or any other command stops it and puts the earlier look back; it also ends itself after one hour.
+- **Idle-holder lock-up hardening.** The 2026-12-06 stress test found what wedges the hub's TCP server (an idle connection plus a second client retrying; only a power cycle clears it, see `docs/findings-log.md` section 12). A session that connects but gets no answer to the handshake is now closed after about 2 s instead of being held. After any refused or unanswered connect the next attempt waits 5 s, then 10 s, then 15 s while it keeps failing; a clean session resets that. A connected session never goes more than 0.7 s without sending a frame (checked by a test).
+- **Repair when the hub stops serving.** When 3 polls in a row (about 90 s) are refused, or connect and then go unanswered, while the host itself answers, Home Assistant shows a Repair and a notification telling you to close the phone app and power-cycle the hub. Both clear by themselves once the hub answers. Timeouts (hub off or off the network) do not trigger it. New `ool_event` types `hub_not_serving` and `hub_serving_again`.
+- Connection errors now carry a `kind` (`unreachable`, `refused`, `silent`, `dropped`) next to the existing `stage`.
+- New offline tests (`tests/test_frenzy.py`): the frenzy pool and picker, a live frenzy against the fake hub (timing, live interval change, keepalives, stop, take-over, max duration), no-idle sessions, back-off steps and the repair logic.
+
 ## 0.6.0 — 2026-12-06
 
 Release notes for 0.6.0 include everything in 0.5.0 below (0.5.0 was never tagged on its own).

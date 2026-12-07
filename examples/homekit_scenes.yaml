@@ -140,3 +140,11 @@ ool_stop_show:
       target:
         entity_id: media_player.orchestra_of_lights_hub_speaker
       continue_on_error: true
+
+ool_random_frenzy:
+  alias: Random Frenzy
+  icon: mdi:shuffle-variant
+  description: Hops between random built-in theme and effect combinations (never the same twice in a row) until you stop it. Speed is the "Frenzy hop interval" number. Stop with "Stop Show", by picking another show, or by turning OOL Shows off. Keep this script off the HomeKit bridge for Siri via Home Assistant; Apple Home starts it from the OOL Shows tile (Random Frenzy input).
+  mode: single
+  sequence:
+    - action: ool.random_frenzy
