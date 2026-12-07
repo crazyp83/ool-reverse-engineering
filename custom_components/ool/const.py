@@ -294,3 +294,8 @@ CONF_BRIDGE_RESTORE = "bridge_restore"
 CONF_HOMEKIT_SYNC = "homekit_sync_bridge"   # HomeKit Bridge name to keep in sync ("" = off)
 SERVICE_APPLY_THEME = "apply_theme"
 SERVICE_RUN_COUNTDOWN = "run_countdown"
+
+# ---- 0.7.0: Random Frenzy, hub-not-serving repair
+SERVICE_RANDOM_FRENZY = "random_frenzy"
+FRENZY_SOURCE = "Random Frenzy"          # input name on the OOL Shows tile
+REFUSED_POLLS_BEFORE_REPAIR = 3          # polls in a row that were refused or went unanswered (about 90 s)

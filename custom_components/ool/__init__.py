@@ -13,6 +13,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -29,7 +30,7 @@ from .const import (
     CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
     CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
     CONF_QUIET_END, CONF_QUIET_START, CONF_TEAM_COLORS, CONF_WLED_LIGHTS, SERVICE_APPLY_THEME,
-    SERVICE_RUN_COUNTDOWN,
+    SERVICE_RUN_COUNTDOWN, SERVICE_RANDOM_FRENZY, REFUSED_POLLS_BEFORE_REPAIR,
     audio_devices, op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
     DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
@@ -39,7 +40,7 @@ from . import extras as ex
 from . import homekit_sync as hks
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.MEDIA_PLAYER, Platform.SENSOR, Platform.SWITCH, Platform.TIME]
+PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.MEDIA_PLAYER, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH, Platform.TIME]
 MAX_SOFT_FAILURES = 2  # keep last state through this many consecutive failed polls
 
 
@@ -144,6 +145,10 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
             off_seconds=WATCHDOG_OFF_SECONDS, emit=self.emit_event,
             wall=lambda: dt_util.now().isoformat(timespec="seconds"))
         self.hub_power_switch = power
+        # 0.7.0: tell the user to power-cycle the hub when connects keep being refused while the host answers
+        self.health = eng.HubHealth(threshold=REFUSED_POLLS_BEFORE_REPAIR, on_stuck=self._open_hub_repair,
+                                    on_ok=self._close_hub_repair)
+        self.frenzy_interval: float = eng.FRENZY_DEFAULT_INTERVAL   # Random Frenzy hop interval (seconds), set by the number entity
         self.sets: dict[str, str] = {}
         try:
             self.sets = eng.parse_set_map(opts.get(CONF_SETS))
@@ -255,6 +260,7 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
     def _on_queue_state(self, state: OOLState) -> None:
         self._failures = 0
         self.watchdog.record_success()
+        self.health.record_success()
         self._emit_events(state)
         self.async_set_updated_data(state)
 
@@ -312,6 +318,7 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
             state = await self.queue.poll()
         except OOLConnectionError as err:
             self._failures += 1
+            self.health.record_failure(getattr(err, "kind", "dropped"))
             self.hass.async_create_background_task(
                 self.watchdog.record_failure(getattr(err, "stage", "session")), "ool_watchdog")
             if self.data is not None and self._failures <= MAX_SOFT_FAILURES:
@@ -322,8 +329,52 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
             raise UpdateFailed(str(err)) from err
         self._failures = 0
         self.watchdog.record_success()
+        self.health.record_success()
         self._emit_events(state)
         return state
+
+    # ---- 0.7.0: hub not serving (repair + notification)
+    @property
+    def _hub_issue_id(self) -> str:
+        return f"hub_not_serving_{self.config_entry.entry_id}"
+
+    @callback
+    def _open_hub_repair(self) -> None:
+        host = self.client.host
+        ir.async_create_issue(self.hass, DOMAIN, self._hub_issue_id, is_fixable=False, severity=ir.IssueSeverity.ERROR,
+                              translation_key="hub_not_serving", translation_placeholders={"host": host})
+        from homeassistant.components import persistent_notification
+        persistent_notification.async_create(
+            self.hass,
+            f"The Orchestra of Lights hub at {host} answers on the network, but its control port keeps refusing connections "
+            "or never replies, so the lights cannot be controlled from Home Assistant. Close the Orchestra of Lights phone app, "
+            "then unplug the hub, wait 10 seconds and plug it back in. This notice goes away by itself once the hub answers.",
+            title="Orchestra of Lights hub needs a power cycle", notification_id=self._hub_issue_id)
+        _LOGGER.warning("OOL hub %s refused or ignored %d polls in a row while the host answers: power-cycle the hub",
+                        host, self.health.consecutive)
+        self.emit_event("hub_not_serving", {"consecutive_failures": self.health.consecutive})
+
+    @callback
+    def _close_hub_repair(self) -> None:
+        ir.async_delete_issue(self.hass, DOMAIN, self._hub_issue_id)
+        from homeassistant.components import persistent_notification
+        persistent_notification.async_dismiss(self.hass, self._hub_issue_id)
+        self.emit_event("hub_serving_again", {})
+
+    # ---- 0.7.0: Random Frenzy
+    async def async_start_frenzy(self, interval: float | None = None) -> eng.ShowRun:
+        """Start Random Frenzy (replacing any running show, whose earlier look is restored first)."""
+        if interval is not None:
+            self.frenzy_interval = eng.clamp_frenzy_interval(interval)
+            self.async_update_listeners()
+        if self.queue.show is not None:
+            await self.queue.stop_show(restore=True, reason="replaced")
+        return self.start_show(eng.frenzy_show(lambda: self.frenzy_interval))
+
+    @property
+    def frenzy_running(self) -> bool:
+        run = self.queue.show
+        return run is not None and run.show.frenzy is not None
 
     async def async_refresh_devices(self, raise_on_error: bool = False) -> OOLDevices | None:
         """Read the paired-device list (a5 00 01, read-only). Polled rarely; also on demand."""
@@ -853,6 +904,16 @@ async def _async_run_show(call: ServiceCall) -> dict:
     return {"started": show.name, **show.summary(c.song_playable)}
 
 
+async def _async_random_frenzy(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    interval = call.data.get("interval")
+    try:
+        run = await c.async_start_frenzy(interval)
+    except eng.ShowError as err:
+        raise _show_error(err) from err
+    return {"started": eng.FRENZY_NAME, "interval": c.frenzy_interval, "max_seconds": run.show.max_duration}
+
+
 async def _async_stop_show(call: ServiceCall) -> dict:
     c = _coordinator(call.hass)
     if c.queue.show is None:
@@ -949,6 +1010,9 @@ _SERVICES = {
     }), SupportsResponse.OPTIONAL),
     SERVICE_RUN_SHOW: (_async_run_show, vol.Schema({
         vol.Optional("show"): cv.string, vol.Optional("definition"): dict, vol.Optional("restore"): cv.boolean}),
+        SupportsResponse.OPTIONAL),
+    SERVICE_RANDOM_FRENZY: (_async_random_frenzy, vol.Schema({
+        vol.Optional("interval"): vol.All(vol.Coerce(float), vol.Range(min=eng.FRENZY_MIN_INTERVAL, max=eng.FRENZY_MAX_INTERVAL))}),
         SupportsResponse.OPTIONAL),
     SERVICE_STOP_SHOW: (_async_stop_show, vol.Schema({vol.Optional("restore", default=True): cv.boolean}),
         SupportsResponse.OPTIONAL),
