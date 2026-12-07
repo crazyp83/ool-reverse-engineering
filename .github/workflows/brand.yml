@@ -1,0 +1,29 @@
+name: Brand images
+
+# Run by hand (Actions > Brand images > Run workflow). Draws the original icon and logo with
+# tools/make_brand.py and commits custom_components/ool/brand/*.png if they changed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  brand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get install -y fonts-dejavu-core && pip install pillow
+      - run: python3 tools/make_brand.py
+      - name: Commit images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add custom_components/ool/brand/*.png
+          if git diff --cached --quiet; then echo "No change"; else
+            git commit -m "Add original brand images (icon and logo, 1x and 2x)"
+            git push
+          fi
