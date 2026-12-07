@@ -297,5 +297,7 @@ SERVICE_RUN_COUNTDOWN = "run_countdown"
 
 # ---- 0.7.0: Random Frenzy, hub-not-serving repair
 SERVICE_RANDOM_FRENZY = "random_frenzy"
+SERVICE_CHRISTMAS_FRENZY = "christmas_frenzy"
 FRENZY_SOURCE = "Random Frenzy"          # input name on the OOL Shows tile
+CHRISTMAS_FRENZY_SOURCE = "Christmas Frenzy"
 REFUSED_POLLS_BEFORE_REPAIR = 3          # polls in a row that were refused or went unanswered (about 90 s)

@@ -30,7 +30,7 @@ from .const import (
     CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
     CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
     CONF_QUIET_END, CONF_QUIET_START, CONF_TEAM_COLORS, CONF_WLED_LIGHTS, SERVICE_APPLY_THEME,
-    SERVICE_RUN_COUNTDOWN, SERVICE_RANDOM_FRENZY, REFUSED_POLLS_BEFORE_REPAIR,
+    SERVICE_RUN_COUNTDOWN, SERVICE_RANDOM_FRENZY, SERVICE_CHRISTMAS_FRENZY, REFUSED_POLLS_BEFORE_REPAIR,
     audio_devices, op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
     DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
@@ -362,19 +362,34 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self.emit_event("hub_serving_again", {})
 
     # ---- 0.7.0: Random Frenzy
-    async def async_start_frenzy(self, interval: float | None = None) -> eng.ShowRun:
-        """Start Random Frenzy (replacing any running show, whose earlier look is restored first)."""
+    async def async_start_frenzy(self, interval: float | None = None, kind: str = "random") -> eng.ShowRun:
+        """Start Random Frenzy or Christmas Frenzy (replacing any running show, whose earlier look is restored first)."""
+        kind = kind or "random"
+        if kind not in eng.FRENZY_POOLS:
+            raise eng.ShowError(f"unknown frenzy pool {kind!r} (use random or christmas)")
         if interval is not None:
             self.frenzy_interval = eng.clamp_frenzy_interval(interval)
             self.async_update_listeners()
+        elif kind == "christmas":
+            # Christmas Frenzy defaults to the fastest clean hop; it still shares the number entity.
+            self.frenzy_interval = eng.FRENZY_CHRISTMAS_DEFAULT_INTERVAL
+            self.async_update_listeners()
         if self.queue.show is not None:
             await self.queue.stop_show(restore=True, reason="replaced")
-        return self.start_show(eng.frenzy_show(lambda: self.frenzy_interval))
+        return self.start_show(eng.frenzy_show(lambda: self.frenzy_interval, kind=kind))
 
     @property
     def frenzy_running(self) -> bool:
         run = self.queue.show
         return run is not None and run.show.frenzy is not None
+
+    @property
+    def frenzy_source(self) -> str | None:
+        """The OOL Shows input for the running frenzy, or None if no frenzy is running."""
+        run = self.queue.show
+        if run is None or run.show.frenzy is None:
+            return None
+        return run.show.name
 
     async def async_refresh_devices(self, raise_on_error: bool = False) -> OOLDevices | None:
         """Read the paired-device list (a5 00 01, read-only). Polled rarely; also on demand."""
@@ -907,11 +922,21 @@ async def _async_run_show(call: ServiceCall) -> dict:
 async def _async_random_frenzy(call: ServiceCall) -> dict:
     c = _coordinator(call.hass)
     interval = call.data.get("interval")
+    kind = call.data.get("pool") or "random"
     try:
-        run = await c.async_start_frenzy(interval)
+        run = await c.async_start_frenzy(interval, kind=kind)
     except eng.ShowError as err:
         raise _show_error(err) from err
-    return {"started": eng.FRENZY_NAME, "interval": c.frenzy_interval, "max_seconds": run.show.max_duration}
+    return {"started": run.show.name, "pool": kind, "interval": c.frenzy_interval, "max_seconds": run.show.max_duration}
+
+
+async def _async_christmas_frenzy(call: ServiceCall) -> dict:
+    c = _coordinator(call.hass)
+    try:
+        run = await c.async_start_frenzy(call.data.get("interval"), kind="christmas")
+    except eng.ShowError as err:
+        raise _show_error(err) from err
+    return {"started": run.show.name, "pool": "christmas", "interval": c.frenzy_interval, "max_seconds": run.show.max_duration}
 
 
 async def _async_stop_show(call: ServiceCall) -> dict:
@@ -1012,6 +1037,10 @@ _SERVICES = {
         vol.Optional("show"): cv.string, vol.Optional("definition"): dict, vol.Optional("restore"): cv.boolean}),
         SupportsResponse.OPTIONAL),
     SERVICE_RANDOM_FRENZY: (_async_random_frenzy, vol.Schema({
+        vol.Optional("interval"): vol.All(vol.Coerce(float), vol.Range(min=eng.FRENZY_MIN_INTERVAL, max=eng.FRENZY_MAX_INTERVAL)),
+        vol.Optional("pool", default="random"): vol.In(list(eng.FRENZY_POOLS))}),
+        SupportsResponse.OPTIONAL),
+    SERVICE_CHRISTMAS_FRENZY: (_async_christmas_frenzy, vol.Schema({
         vol.Optional("interval"): vol.All(vol.Coerce(float), vol.Range(min=eng.FRENZY_MIN_INTERVAL, max=eng.FRENZY_MAX_INTERVAL))}),
         SupportsResponse.OPTIONAL),
     SERVICE_STOP_SHOW: (_async_stop_show, vol.Schema({vol.Optional("restore", default=True): cv.boolean}),

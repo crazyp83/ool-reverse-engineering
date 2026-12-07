@@ -155,8 +155,9 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
         return self.entity_id.removeprefix("media_player.").removesuffix("_shows")
 
     def _inferred(self, last: str | None | object = ...) -> str | None:
-        if getattr(self.coordinator, "frenzy_running", False):
-            return sh.FRENZY          # the hub look changes every hop; the running show is the truth
+        src = getattr(self.coordinator, "frenzy_source", None)
+        if src:
+            return src                # the hub look changes every hop; the running show is the truth
         st = getattr(self.coordinator, "data", None)
         if st is None:
             return None
@@ -251,7 +252,11 @@ class OOLShowsPlayer(OOLEntity, MediaPlayerEntity, RestoreEntity):
                 {"entity_id": f"switch.{hub}_sync_other_lights_to_music"}, blocking=True)
             return
         if "frenzy" in step:
-            await hass.services.async_call("ool", "random_frenzy", {}, blocking=True)
+            pool = step["frenzy"] if step["frenzy"] is not True else "random"
+            data = {"pool": pool}
+            if step.get("interval") is not None:
+                data["interval"] = step["interval"]
+            await hass.services.async_call("ool", "random_frenzy", data, blocking=True)
             return
         if "stop_show" in step:
             await hass.services.async_call(

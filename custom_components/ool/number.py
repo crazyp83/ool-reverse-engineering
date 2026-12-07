@@ -1,4 +1,4 @@
-"""Number entities: the Random Frenzy hop interval (0.7.0). Not exposed to HomeKit (numbers are skipped by the HomeKit sync)."""
+"""Number entities: the Frenzy hop interval (Random Frenzy and Christmas Frenzy) (0.7.0). Not exposed to HomeKit (numbers are skipped by the HomeKit sync)."""
 from __future__ import annotations
 
 from homeassistant.components.number import NumberMode, RestoreNumber
