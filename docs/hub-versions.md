@@ -230,7 +230,7 @@ Op.2 quick start guide statements [C]: Op.2 hub = model 881995, "works with 2024
 | New hub ships "not fully updated, can't connect to the internet"; needs Internet at first setup | Gen 2 | YouTube report, support reply [C: single report] |
 | Hub weak for large yards; range mods (external amplifier) void warranty | Gen 2 | videos/reviews [C] |
 | Only one client at a time; app holding the socket blocks others | Gen 2 | FAQ + live [C] |
-| Rapid reconnect bursts lock the hub until power-cycle (~100 connects) | Gen 2 (reference hub, 5.8.3) | live [C]; other versions [U] |
+| An idle connection plus a second client retrying locks the hub's TCP server until power-cycle (clean rapid reconnects do not) | Gen 2 (reference hub, 5.8.3) | live [C], 2026-12-06; other versions [U] |
 | Timer fires at random times / ignores schedule; hub timer settings need redoing after power loss; some speakers don't restart on timer | all | App Store reviews 3.1.7–3.1.9 [C: reports] |
 | Colours revert after minutes/hours (hub re-sync) | Gen 2 | reviews 2024-12, 2026-01 [C: reports] |
 | "Can't pass the hub login screen" with correct password | 3.1.9 (iOS) | review 2026-12-02 [C: report] |

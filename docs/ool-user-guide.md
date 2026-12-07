@@ -140,7 +140,7 @@ With the Home Assistant integration you can also:
 - Make Hue or WLED lights pulse in time with the built-in songs (**Sync other lights to music**). It follows each song's tempo; the hub does not report the exact beat.
 - Run a countdown to Christmas morning, New Year or any time you pick.
 - Set quiet hours, during which songs will not start (lights still work).
-- Say "Hey Siri, turn on Party Mode" (or Start Light Show, Movie Night, Holiday Theme, Stop Show) once the example scripts are shared with Apple Home.
+- Say "Hey Siri, turn on Party Mode" (or Start Light Show, Movie Night, Holiday Theme, Random Frenzy, Stop Show) once the example scripts are shared with Apple Home. In the Home app, open the **OOL Shows** tile and pick the **Random Frenzy** input to start the random hopping show; turning the tile off (or picking another show) stops it.
 - Drive the display's colour from xLights or Falcon Player as a single RGB prop. The whole display changes together and only a few times a second.
 
 The official app cannot connect while Home Assistant is running a show, a countdown, or an xLights session; it can again a few seconds after it ends.

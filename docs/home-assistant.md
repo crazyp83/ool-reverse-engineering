@@ -62,6 +62,7 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Watchdog power cycles | `sensor` (diagnostic) | How many times the watchdog power-cycled the hub. Attributes: enabled, threshold, consecutive failed polls, last power cycle, last skip reason, queue and flash counters |
 | Set &lt;name&gt; | `switch` | One per line of the **Sets** option. Mirrors and drives that set's smart plug. Not created when no plugs are configured |
 | Holiday theme | `sensor` | 0.5.0. Today's holiday theme or `none`. Attributes: `key`, `auto_holiday`, `quiet_hours_now`, `themes`, `bridge` (xLights bridge counters), `music_sync_lights`, `homekit_sync` |
+| Frenzy hop interval | `number` (config) | 0.7.0. Seconds between hops of Random Frenzy, 0.25 to 30, default 1. Changing it speeds up or slows down a frenzy that is already running. Not exposed to HomeKit |
 | Sync other lights to music | `switch` | 0.5.0, off by default. Pulses the configured Hue/WLED lights in tempo while a song plays; does nothing with no lights configured |
 
 Danger-zone buttons and services are not exposed to Apple Home.
@@ -192,6 +193,20 @@ Roof line: switch.roof_plug
 
 Each line adds a **Set &lt;name&gt;** switch on the hub device. Use plugs rated for the load (LED string sets are small; check the plug's rating) and test one set first: what a set shows when its power returns has not been confirmed on every product. Nothing changes when no plugs are configured.
 
+### Random Frenzy (0.7.0)
+
+A show that hops between random built-in theme and effect combinations until you stop it. It picks from 167 valid combinations (the four preset shows as Lightshow, Multichange, every solid colour and colour combination with all five effects, the holidays with their four effects; no plain whites) and never repeats the same combination, or even the same theme, twice in a row.
+
+- **Start:** the **Random Frenzy** input on the **OOL Shows** tile in the Home app; `script.ool_random_frenzy` (Siri through Home Assistant: "Hey Siri, turn on Random Frenzy" once the script is shared, kept off the HomeKit bridge); or the service `ool.random_frenzy` (optional `interval`).
+- **Speed:** the **Frenzy hop interval** number (0.25 to 30 seconds, default 1; the entity is in the device's Configuration section, not on HomeKit). It is read before every hop, so changing it affects a running frenzy at once. The 2026-12-06 hop test sent 3, 2, 1, 0.5 and 0.25 second hops for 20 seconds each in one session and the hub accepted every frame on time; how fast it *looks* clean is a matter of taste, because each theme change restarts the theme's animation.
+- **Brightness** is whatever the hub has stored (the last colour or brightness setting); theme frames do not carry it. Set the brightness first if you want it dimmer.
+- **Stop:** Stop Show, turning OOL Shows off, picking another show, or any other command. The earlier look comes back (a command that takes over, like picking another show, skips the restore). A frenzy nobody stops ends itself after one hour.
+- **How it talks to the hub:** one held session, a state frame per hop (never faster than 4 a second) and an `af` keepalive every 0.7 seconds between hops, so the connection is never quiet. While it runs the integration does not poll the hub, so the tiles show the show, not the individual hops.
+
+### If the hub stops answering (0.7.0)
+
+If 3 polls in a row (about 90 seconds) are refused, or connect and then go unanswered, while the hub's address itself answers, Home Assistant opens a **Repair** and a notification: close the Orchestra of Lights phone app, unplug the hub for 10 seconds and plug it back in. They clear on their own when the hub answers. A hub that is simply off or off the network (timeouts) does not trigger this. The usual cause is an idle connection plus a second client retrying (see [findings-log.md](findings-log.md) section 12). Events: `ool_event` `hub_not_serving` and `hub_serving_again`. With a smart plug on the hub, the optional watchdog below does the power cycle for you.
+
 ### Hub watchdog (optional, off by default)
 
 A hub whose TCP port stops answering usually needs a power cycle. With a smart plug on the hub's power adapter:
@@ -308,7 +323,7 @@ How it behaves: the first packet opens one held session with the hub; only chang
 
 ### Siri and Apple Home scenes
 
-`examples/homekit_scenes.yaml` has five scripts with short names for Siri: **Start Light Show**, **Party Mode**, **Movie Night**, **Holiday Theme** and **Stop Show**. Copy them into `scripts.yaml`, reload scripts, and expose them through your HomeKit Bridge (see below). In Apple Home they appear as switches; "Hey Siri, turn on Party Mode" runs the script. Start Light Show and Party Mode set volume 19 and start a song (refused during quiet hours; the lights still change), Movie Night stops music and dims to a steady warm white, Holiday Theme applies today's theme (Christmas LightShow when there is none), and Stop Show stops a show with restore and pauses music while leaving the lights on.
+`examples/homekit_scenes.yaml` has six scripts with short names for Siri: **Start Light Show**, **Party Mode**, **Movie Night**, **Holiday Theme**, **Random Frenzy** (0.7.0) and **Stop Show**. Copy them into `scripts.yaml`, reload scripts, and expose them through your HomeKit Bridge (see below). In Apple Home they appear as switches; "Hey Siri, turn on Party Mode" runs the script. Start Light Show and Party Mode set volume 19 and start a song (refused during quiet hours; the lights still change), Movie Night stops music and dims to a steady warm white, Holiday Theme applies today's theme (Christmas LightShow when there is none), and Stop Show stops a show with restore and pauses music while leaving the lights on.
 
 ## Compatibility by hub generation
 
@@ -464,7 +479,7 @@ Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the
           name: OOL Daily Timer
   ```
 
-  The **OOL Shows** tile is a Television accessory (the integration sets `device_class: tv` on `media_player.…_shows`). Pick Christmas Show, Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange, Music Show, Party Mode, Movie Night or Holiday Theme as an input. Turning it off runs Stop Show (music pauses, a timed show is restored, the lights stay on), not All Off. If the look still on the hub is a named show, the tile stays on with that input; if the lights are off or the look is not a show (for example a solid colour), the tile is off. Turning it on starts the last show, or Christmas Show the first time. On/off and the current input follow the hub within the integration's 30-second poll (and immediately after a command sent from Home Assistant or the Home app), including changes made in the official Orchestra of Lights app or by the hub timer. Show On and Start Light Show are omitted because they duplicate Christmas Show and Music Show. The scripts themselves stay in Home Assistant for automations and for Siri through Home Assistant. Do not set `type: television` under `entity_config` — that key is only valid for switches, fans, and climate, and an invalid key stops the whole HomeKit component from loading. Home Assistant may log that a Television works best in accessory mode; it still works on this bridge and does not need a second pairing.
+  The **OOL Shows** tile is a Television accessory (the integration sets `device_class: tv` on `media_player.…_shows`). Pick Christmas Show, Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange, Music Show, Party Mode, Movie Night, Holiday Theme or Random Frenzy (0.7.0, last in the list) as an input. Turning it off runs Stop Show (music pauses, a timed show is restored, the lights stay on), not All Off. If the look still on the hub is a named show, the tile stays on with that input; if the lights are off or the look is not a show (for example a solid colour), the tile is off. Turning it on starts the last show, or Christmas Show the first time. On/off and the current input follow the hub within the integration's 30-second poll (and immediately after a command sent from Home Assistant or the Home app), including changes made in the official Orchestra of Lights app or by the hub timer. Show On and Start Light Show are omitted because they duplicate Christmas Show and Music Show. The scripts themselves stay in Home Assistant for automations and for Siri through Home Assistant. Do not set `type: television` under `entity_config` — that key is only valid for switches, fans, and climate, and an invalid key stops the whole HomeKit component from loading. Home Assistant may log that a Television works best in accessory mode; it still works on this bridge and does not need a second pairing.
 
 The **Shuffle** switch (on = Random, off = Loop) is used instead of the Music mode select: HomeKit has no dropdown, so a select appears as a power strip. Tile names are kept under about 18 characters so they are not cut off. Avoid Siri-clashing names like bare "All Off" or "Lights On".
 
@@ -502,7 +517,7 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 |---------|-------------|
 | Integration cannot connect | Confirm the host, that the Home Assistant machine can open TCP 8087 to the hub, and that the official app is fully closed. Wrong password fails auth. |
 | Official app will not connect | Close it fully, wait a couple of seconds for HA's session to drop, try again. |
-| Port 8087 accepts no connections, ping still works | Power-cycle the hub (unplug about 10 seconds). Avoid reconnect storms. |
+| Port 8087 accepts no connections, ping still works | Power-cycle the hub (unplug about 10 seconds). Since 0.7.0 Home Assistant raises a Repair for this after about 90 seconds. Close the phone app first and never leave a second client retrying against an idle one. |
 | Lights came on when a song started | Expected. Turn the light off separately if you only wanted audio. |
 | Hub timer fires an hour off | Integration 0.3.1 and earlier used the Python process time zone. Update to 0.3.2 or later and check Home Assistant's time zone. |
 | Preset theme ignores a Steady/Glimmer/Sparkle choice | Expected; those themes always use Lightshow. |
