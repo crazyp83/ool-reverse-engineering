@@ -413,7 +413,7 @@ An arrival-based automation is not included; it needs a real presence sensor or 
 
 ## HomeKit Bridge
 
-Use Home Assistant's built-in **HomeKit Bridge** integration and include the everyday controls: the light, the speaker, Music mode, Bluetooth audio, the hub timer, Sync other lights to music, and the Siri / show scripts in `examples/homekit_scenes.yaml`. Leave off playlist slots, Effect style, Show, buttons and sensors: HomeKit has no dropdown, so each select becomes a "power strip" with one outlet per choice. Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
+Use Home Assistant's built-in **HomeKit Bridge** integration and include the everyday controls: the light, the speaker, the Shuffle switch, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** television picker (one tile for every distinct show). Leave off playlist slots, Effect style, Show, buttons and sensors: HomeKit has no dropdown, so each select becomes a "power strip" with one outlet per choice. Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
 
 Apple Home will show an uncertified-accessory warning; that is expected. Add the accessory anyway and pick a room.
 
@@ -442,16 +442,36 @@ Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the
           - "light.orchestra_of_lights_hub*"
           - "media_player.orchestra_of_lights_hub*"
           - "switch.orchestra_of_lights_hub*"
-          - "script.ool_*"
-          - "scene.ool_*"
-        include_entities:
-          - select.orchestra_of_lights_hub_music_mode
         exclude_entities:
           - switch.orchestra_of_lights_hub_danger_zone_unlocked
+      entity_config:
+        light.orchestra_of_lights_hub:
+          name: OOL Lights
+        media_player.orchestra_of_lights_hub_speaker:
+          name: OOL Speaker
+          feature_list:
+            - feature: play_pause
+            - feature: play_stop
+        media_player.orchestra_of_lights_hub_shows:
+          name: OOL Shows
+        switch.orchestra_of_lights_hub_shuffle:
+          name: OOL Shuffle
+        switch.orchestra_of_lights_hub_bluetooth_audio:
+          name: OOL Bluetooth
+        switch.orchestra_of_lights_hub_sync_other_lights_to_music:
+          name: Sync to Music
+        switch.orchestra_of_lights_hub_timer:
+          name: OOL Daily Timer
   ```
 
+  The **OOL Shows** tile is a Television accessory (the integration sets `device_class: tv` on `media_player.…_shows`). Pick Christmas Show, Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange, Music Show, Party Mode, Movie Night or Holiday Theme as an input. Turning it off runs Stop Show (music pauses, a timed show is restored, the lights stay on), not All Off. Turning it on starts the last show, or Christmas Show the first time. Show On and Start Light Show are omitted because they duplicate Christmas Show and Music Show. The scripts themselves stay in Home Assistant for automations and for Siri through Home Assistant. Do not set `type: television` under `entity_config` — that key is only valid for switches, fans, and climate, and an invalid key stops the whole HomeKit component from loading. Home Assistant may log that a Television works best in accessory mode; it still works on this bridge and does not need a second pairing.
+
+The **Shuffle** switch (on = Random, off = Loop) is used instead of the Music mode select: HomeKit has no dropdown, so a select appears as a power strip. Tile names are kept under about 18 characters so they are not cut off. Avoid Siri-clashing names like bare "All Off" or "Lights On".
+
+  The speaker stays a regular play/pause accessory (`device_class` unset). Giving it Television or Receiver would also work on this bridge, but a second TV-style tile is not useful and Apple prefers those types in accessory mode. Switch tiles use the standard switch icon; in the Home app, open a tile → settings → tap the icon to pick a better one (for example string lights or a speaker). Home Assistant applies `entity_config` `name:` on reload; Apple Home sometimes keeps the name from first pairing, so rename a tile there if it does not update.
+
   Then run **HomeKit: Reload** (`homekit.reload`). Keep the same `name` and `port`, or Home Assistant creates a new bridge that needs a new pairing. Removed tiles disappear in the Home app within a minute or so (force-close the app if they linger). You can then make real HomeKit scenes from the show-script switches, which work with Siri and Home automations.
-- **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to the everyday entities above plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds playlist slots, Effect style, Show, buttons, sensors, the danger-zone switch, or anything named like pairing, unpairing, reset, password or Wi-Fi. It keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
+- **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to the everyday entities above (including Shuffle, not the Music mode select) plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds selects (playlist slots, Effect style, Show, Music mode), buttons, sensors, the danger-zone switch, or anything named like pairing, unpairing, reset, password or Wi-Fi. It keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
 
 HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. The recommended everyday set is about 6 hub entities plus your show scripts (well under the limit). If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
 

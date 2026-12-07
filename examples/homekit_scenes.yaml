@@ -5,7 +5,7 @@
 # "Orchestra of Lights Hub"; change them if yours differ.
 
 ool_start_light_show:
-  alias: Start Light Show
+  alias: Start with Music
   icon: mdi:string-lights
   description: Christmas LightShow at full brightness with the playlist at 19% volume. Other lights follow the music if they are configured.
   mode: single
