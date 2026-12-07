@@ -48,6 +48,10 @@ _LOGGER = logging.getLogger(__name__)
 
 FRAME_INTERVAL = 0.25      # max 4 state frames per second inside a held session
 KEEPALIVE_IDLE = 0.7       # af keepalive cadence while a held session waits (proven on the real hub)
+POWER_OFF_REPEATS_DEFAULT = 3   # a6 09 00 copies in one session (projector may miss a single RF off)
+POWER_OFF_REPEATS_MIN = 1
+POWER_OFF_REPEATS_MAX = 5
+POWER_OFF_GAP = 1.0        # seconds between repeated off frames; keepalives fill the gap
 REASSERT_SECONDS = 120.0   # re-send the current colour/theme after this long without a state frame
 MAX_SHOW_SECONDS = 7200.0  # hard cap for any one show
 DEFAULT_SHOW_SECONDS = 1800.0
@@ -262,6 +266,53 @@ def is_state_frame(body: bytes) -> bool:
     return bool(body) and body[0] != p.OP_KEEPALIVE
 
 
+def is_power_off(body: bytes) -> bool:
+    """True for the global off frame a6 09 00. On frames and other a6 queries are false."""
+    return len(body) >= 3 and body[0] == p.OP_QUERY and body[1] == 0x09 and body[2] == 0
+
+
+def clamp_power_off_repeats(n) -> int:
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        n = POWER_OFF_REPEATS_DEFAULT
+    return max(POWER_OFF_REPEATS_MIN, min(POWER_OFF_REPEATS_MAX, n))
+
+
+async def send_power_off(h: "Held", repeats: int | None = None, gap: float | None = None) -> None:
+    """Send a6 09 00 `repeats` times in this held session, `gap` seconds apart, with keepalives.
+
+    The official app and the hub have no projector-specific off. The hub then sends one
+    unacknowledged RF F5 00 packet per TCP off, so a missed radio shot leaves a projector on.
+    Repeating the same normal control frame (not a danger-zone command) gives it more chances.
+    Mid-flash and show-step offs stay as a single send(); this helper is for a real power-off.
+    """
+    n = clamp_power_off_repeats(h.queue.power_off_repeats if repeats is None else repeats)
+    wait = (h.queue.power_off_gap if gap is None else max(0.0, float(gap)))
+    off = p.body_power(False)
+    for i in range(n):
+        await h.send(off)
+        if i < n - 1:
+            await h.idle(wait)
+
+
+async def deliver_bodies(h: "Held", bodies: list[bytes]) -> None:
+    """Send command/restore bodies, expanding each off into the repeated power-off sequence.
+
+    Consecutive a6 09 00 frames are collapsed into one sequence so a caller that already
+    listed the off frame more than once does not send repeats * copies.
+    """
+    i = 0
+    while i < len(bodies):
+        if is_power_off(bodies[i]):
+            await send_power_off(h)
+            while i < len(bodies) and is_power_off(bodies[i]):
+                i += 1
+        else:
+            await h.send(bodies[i])
+            i += 1
+
+
 # ------------------------------------------------------------------ held session
 class Held:
     """One authenticated session that a show or flash keeps for itself."""
@@ -337,6 +388,8 @@ class HubQueue:
         self.stats = {"commands": 0, "held_sessions": 0, "frames": 0, "show_runs": 0, "flashes": 0}
         self.waiting = 0                  # callers queued behind the gate (a bridge session yields to them)
         self.holiday_look: Callable[[], tuple[int, int]] | None = None   # theme/effect for holiday_theme steps
+        self.power_off_repeats = POWER_OFF_REPEATS_DEFAULT
+        self.power_off_gap = POWER_OFF_GAP
 
     @contextlib.asynccontextmanager
     async def _gated(self):
@@ -361,16 +414,46 @@ class HubQueue:
         return self.owner is not None
 
     async def command(self, bodies: list[bytes], *, attempts: int = 3, permit=None, stop_show: bool = True):
-        """A normal command. A running show is stopped first (without restore: the caller takes over)."""
+        """A normal command. A running show is stopped first (without restore: the caller takes over).
+
+        If the list includes a power-off frame, the offs are sent in one held session, repeated
+        `power_off_repeats` times about `power_off_gap` seconds apart, with keepalives in the
+        gaps so the hub is never left quiet. On frames are left as a single send. Connection
+        failures retry the whole sequence (offs are idempotent); a dangerous permit still uses
+        the short command path and is never retried by the client.
+        """
         if stop_show and self.show is not None:
             await self.stop_show(restore=False, reason="manual_command")
+        use_held_off = permit is None and any(is_power_off(b) for b in bodies)
         async with self._gated():
-            st = await self.client.async_command(bodies, attempts=attempts, permit=permit)
-            for b in bodies:
-                self.track(b)
+            if use_held_off:
+                st = await self._command_with_power_off(bodies, attempts=attempts)
+            else:
+                st = await self.client.async_command(bodies, attempts=attempts, permit=permit)
+                for b in bodies:
+                    self.track(b)
             self.stats["commands"] += 1
         self.on_state(st)
         return st
+
+    async def _command_with_power_off(self, bodies: list[bytes], *, attempts: int = 3):
+        """One session: deliver bodies, expanding offs, then read status. Retry on connect failure."""
+        last: Exception | None = None
+        tries = max(1, int(attempts))
+        for i in range(tries):
+            try:
+                async def run(s, client):
+                    h = Held(s, client, self)
+                    await deliver_bodies(h, bodies)
+                    return await h.status()
+                return await self.client.async_hold(run)
+            except p.OOLError as err:
+                last = err
+                if i + 1 < tries and isinstance(err, p.OOLConnectionError):
+                    await asyncio.sleep(1.0)
+                    continue
+                raise
+        raise last or p.OOLConnectionError("failed")
 
     async def poll(self, attempts: int = 2):
         async with self._gated():
@@ -540,9 +623,8 @@ class FlashManager:
             cur = await h.status()
             # The flash changed the stored look, so compare against "flash mode" rather than the real one.
             bodies = restore_bodies(snap, cur, MODE_THEME if spec.theme is not None else MODE_COLOR, music=False)
-            for b in bodies:
-                await h.send(b)
-                restored.append(b.hex(" "))
+            await deliver_bodies(h, bodies)
+            restored.extend(b.hex(" ") for b in bodies)
             self.queue.mode = snap.mode
         await h.idle(0.3)
         after = await h.status()
@@ -899,8 +981,7 @@ class ShowRun:
 
     async def _restore(self, h: Held, snap: Snapshot, mode_before: str) -> None:
         cur = await h.status()
-        for b in restore_bodies(snap, cur, self.queue.mode if self.queue.mode_known else mode_before):
-            await h.send(b)
+        await deliver_bodies(h, restore_bodies(snap, cur, self.queue.mode if self.queue.mode_known else mode_before))
         self.queue.mode = snap.mode
         await h.idle(0.3)
         self.queue.on_state(await h.status())
@@ -1017,8 +1098,7 @@ class ShowRun:
         if self.restore:
             cur = await h.status()
             bodies = restore_bodies(snap, cur, self.queue.mode)
-            for b in bodies:
-                await h.send(b)
+            await deliver_bodies(h, bodies)
             self.queue.mode = snap.mode
             out["restored"] = True
             out["restore_frames"] = len(bodies)
