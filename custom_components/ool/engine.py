@@ -57,12 +57,20 @@ FLASH_MAX_TOTAL = 30.0     # seconds
 
 MODE_THEME, MODE_COLOR = "theme", "color"
 
-# ---- Random Frenzy (0.7.0): random built-in theme + effect combos, one persistent session
+# ---- Frenzy shows (0.7.0 / 0.7.1): random built-in theme + effect combos, one persistent session
 FRENZY_NAME = "Random Frenzy"
+CHRISTMAS_FRENZY_NAME = "Christmas Frenzy"
 FRENZY_MIN_INTERVAL = 0.25    # seconds between hops: the fastest the hub took cleanly in the 2026-12-06 hop test (80/80 at 0.25 s); FRAME_INTERVAL is the same floor
 FRENZY_MAX_INTERVAL = 30.0
 FRENZY_DEFAULT_INTERVAL = 1.0   # 3, 2, 1, 0.5 and 0.25 s were all accepted; 1 s is the default because each hop restarts the theme animation
+FRENZY_CHRISTMAS_DEFAULT_INTERVAL = 0.25  # Christmas Frenzy is meant to feel fast; it shares the hop-interval number
 FRENZY_MAX_SECONDS = 3600.0   # a frenzy that nobody stops ends itself after an hour (and restores the look)
+FRENZY_POOLS = ("random", "christmas")
+# Christmas-coloured themes only: red, green, gold and warm whites, plus Christmas LightShow and the
+# red/green/white combinations. Christmas LightShow is a preset, so only effect 4 (Lightshow) is valid.
+# Left out: Rainbow Wave, Frozen Fire, Colour Frenzy, Multichange, cool/pure whites, orange, pink/blue/turquoise
+# combos, and every non-Christmas holiday (Halloween, Thanksgiving, and the rest).
+CHRISTMAS_FRENZY_THEMES = (0, 6, 8, 9, 10, 11, 12, 14, 17, 33, 34, 36)
 
 
 class ShowError(ValueError):
@@ -634,10 +642,11 @@ class Frenzy:
     """Live settings and counters of a running Random Frenzy. `interval` is read before every hop, so the number entity
     changes the speed of a frenzy that is already running."""
 
-    def __init__(self, interval: Callable[[], float] | float = FRENZY_DEFAULT_INTERVAL, seed: int | None = None) -> None:
+    def __init__(self, interval: Callable[[], float] | float = FRENZY_DEFAULT_INTERVAL, seed: int | None = None,
+                 pool: list[tuple[int, int]] | None = None) -> None:
         self._interval = interval
         self.rng = random.Random(seed)
-        self.pool = frenzy_pool()
+        self.pool = list(pool) if pool is not None else frenzy_pool()
         self.hops = 0
         self.last: tuple[int, int] | None = None
         self.history: list[tuple[int, int]] = []     # kept short, for the tests and diagnostics
@@ -653,10 +662,45 @@ class Frenzy:
         return combo
 
 
-def frenzy_show(interval: Callable[[], float] | float = FRENZY_DEFAULT_INTERVAL, seed: int | None = None) -> Show:
-    return Show(name=FRENZY_NAME, steps=[], description="Hops between random built-in theme and effect combinations",
+def christmas_frenzy_pool() -> list[tuple[int, int]]:
+    """Valid theme + effect combinations whose colours are Christmas (red, green, gold, warm white)."""
+    out: list[tuple[int, int]] = []
+    for tid in CHRISTMAS_FRENZY_THEMES:
+        if tid in c.PRESET_THEMES:
+            out.append((tid, 4))
+        elif tid in c.HOLIDAY_THEMES:
+            out.extend((tid, eid) for eid in range(4))
+        else:
+            out.extend((tid, eid) for eid in range(5))
+    return out
+
+
+def pool_for(kind: str | None) -> list[tuple[int, int]]:
+    if kind in (None, "random"):
+        return frenzy_pool()
+    if kind == "christmas":
+        return christmas_frenzy_pool()
+    raise ShowError(f"unknown frenzy pool {kind!r} (use random or christmas)")
+
+
+def frenzy_show(interval: Callable[[], float] | float = FRENZY_DEFAULT_INTERVAL, seed: int | None = None,
+                *, name: str = FRENZY_NAME, pool: list[tuple[int, int]] | None = None,
+                kind: str = "random") -> Show:
+    combos = pool if pool is not None else pool_for(kind)
+    if kind == "christmas" or name == CHRISTMAS_FRENZY_NAME:
+        name = CHRISTMAS_FRENZY_NAME
+        description = "Hops between random Christmas-coloured theme and effect combinations"
+    else:
+        name = FRENZY_NAME
+        description = "Hops between random built-in theme and effect combinations"
+    return Show(name=name, steps=[], description=description,
                 restore=True, repeat=1, max_duration=FRENZY_MAX_SECONDS, source="frenzy",
-                frenzy=Frenzy(interval, seed))
+                frenzy=Frenzy(interval, seed, pool=combos))
+
+
+def christmas_frenzy_show(interval: Callable[[], float] | float = FRENZY_CHRISTMAS_DEFAULT_INTERVAL,
+                          seed: int | None = None) -> Show:
+    return frenzy_show(interval, seed, kind="christmas")
 
 
 def _num(v, what: str, lo: float, hi: float) -> float:

@@ -51,6 +51,36 @@ def check_pool():
     ok(f"frenzy pool: {len(pool)} valid built-in combos (presets Lightshow-only, holidays effects 0-3, no plain whites)")
 
 
+def check_christmas_pool():
+    pool = e.christmas_frenzy_pool()
+    assert len(pool) == len(set(pool)) and 40 <= len(pool) <= 80, len(pool)
+    themes = {t for t, _ in pool}
+    assert themes == set(e.CHRISTMAS_FRENZY_THEMES), themes
+    # Christmas LightShow is a preset: Lightshow only
+    assert (0, 4) in pool and all(ef == 4 for t, ef in pool if t == 0)
+    for t, ef in pool:
+        assert e.theme_effect(t, ef) == (t, ef), (t, ef)
+    # no non-Christmas palettes
+    banned = {1, 2, 3, 4, 5, 7, 13, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25,
+              26, 27, 28, 29, 30, 31, 32, 35, 37, 38, 39, 40, 41, 42, 43}
+    assert not (themes & banned), themes & banned
+    assert {6, 11, 12, 14, 17, 33, 34, 36} <= themes
+    # every combo reachable, never the same theme twice in a row
+    fz = e.Frenzy(0.25, seed=9, pool=pool)
+    prev = None
+    got = set()
+    for _ in range(20000):
+        cur = fz.pick()
+        assert cur != prev and (prev is None or cur[0] != prev[0]), (prev, cur)
+        got.add(cur); prev = cur
+    assert got == set(pool), len(set(pool) - got)
+    show = e.christmas_frenzy_show(0.25, seed=1)
+    assert show.name == e.CHRISTMAS_FRENZY_NAME and show.frenzy is not None
+    assert show.frenzy.pool == pool
+    assert e.pool_for("christmas") == pool and e.pool_for("random") == e.frenzy_pool()
+    ok(f"christmas frenzy pool: {len(pool)} valid red/green/gold/warm-white combos, Christmas LightShow Lightshow-only, no off-palette themes")
+
+
 def check_picker():
     fz = e.Frenzy(2.0, seed=7)
     prev = None
@@ -125,6 +155,18 @@ async def check_run():
     assert ka >= 3, ka
     assert max(s.max_idle for s in sessions) < p.MAX_IDLE + 0.15
     ok(f"1.5 s hops stay on one session with keepalives in between ({ka} keepalives in 3.2 s)")
+    # Christmas Frenzy uses the same session rules on its smaller pool
+    hub.themes.clear(); hub.keepalives = 0
+    run = q.start_show(e.christmas_frenzy_show(0.5, seed=8))
+    await asyncio.sleep(2.2)
+    n = len(hub.themes)
+    res = await q.stop_show(restore=True)
+    assert res["result"] == "stopped" and res["hops"] == n and n >= 3, (res, n)
+    combos = [(a, b) for _, a, b in hub.themes]
+    assert all(t in e.CHRISTMAS_FRENZY_THEMES for t, _ in combos)
+    assert all(x != y and x[0] != y[0] for x, y in zip(combos, combos[1:])), combos
+    ok(f"christmas frenzy run: {n} hops stayed on the Christmas pool, no back-to-back repeats, restored on stop")
+
     # a manual command takes over from a frenzy without restoring
     run = q.start_show(e.frenzy_show(0.5, seed=5))
     await asyncio.sleep(1.0)
@@ -226,7 +268,7 @@ def check_health():
 
 
 async def main():
-    check_pool(); check_picker(); check_health()
+    check_pool(); check_christmas_pool(); check_picker(); check_health()
     await check_run()
     await check_hardening()
     print("\nall frenzy and hardening tests passed")
