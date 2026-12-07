@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gemmy Orchestra of Lights (OOL) local hub client.
+"""Orchestra of Lights (OOL) local hub client (unofficial).
 
 Reconstructed from the official app and live testing of the TCP 8087 protocol.
 See docs/protocol.md.

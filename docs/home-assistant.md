@@ -21,13 +21,13 @@ The integration polls about every 30 seconds, opening a short TCP session each t
 
 Pick one:
 
-- **HACS** (any install type that can run HACS): add this GitHub repository as a custom integration, install **Gemmy Orchestra of Lights**, then restart.
+- **HACS** (any install type that can run HACS): add this GitHub repository as a custom integration, install **Orchestra of Lights (unofficial)**, then restart.
 - **Manual copy**: place the `custom_components/ool` folder from this repository into your Home Assistant configuration directory:
   - **OS or Supervised:** `/config/custom_components/ool`
   - **Container:** the `custom_components/ool` directory inside the config folder you mount into the container
   - **Core:** `<your config dir>/custom_components/ool` (the directory you pass to Home Assistant)
 
-Restart Home Assistant, then go to Settings → Devices & services → Add integration → **Gemmy Orchestra of Lights**. Enter a host the HA machine can reach (IP or hostname) and the hub password you set in the official app.
+Restart Home Assistant, then go to Settings → Devices & services → Add integration → **Orchestra of Lights (unofficial)**. Enter a host the HA machine can reach (IP or hostname) and the hub password you set in the official app.
 
 Close the official Orchestra of Lights app completely before you add or reload the integration. On firmware **5.7.2 and later** (including the reference 5.8.3 hub) the hub accepts only one TCP client at a time. The 2023 manuals advertised up to three concurrent clients; treat that as untested on 5.5–5.6 hubs.
 
@@ -183,7 +183,7 @@ data:
 
 ### Smart plugs per set (optional)
 
-The hub sends every command to every paired light; it cannot address one set. To switch sets separately, put each set (or its power supply) on a smart plug that Home Assistant controls, then list them in **Settings > Devices & services > Gemmy Orchestra of Lights > Configure > Light sets on smart plugs**, one per line:
+The hub sends every command to every paired light; it cannot address one set. To switch sets separately, put each set (or its power supply) on a smart plug that Home Assistant controls, then list them in **Settings > Devices & services > Orchestra of Lights (unofficial) > Configure > Light sets on smart plugs**, one per line:
 
 ```
 Front yard: switch.front_yard_plug
