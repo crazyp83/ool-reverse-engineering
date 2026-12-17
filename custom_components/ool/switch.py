@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
@@ -13,13 +14,16 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .entity import OOLEntity
 from . import extras as ex
 from . import protocol as p
+from . import engine as eng
+from .const import EMPTY_SLOT, PRESET_THEMES
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     c = entry.runtime_data
     sets = [OOLSetSwitch(c, name, target) for name, target in c.sets.items()]
     async_add_entities([OOLTimerSwitch(c), OOLBluetoothSwitch(c), OOLDangerZoneSwitch(c),
-                       OOLShuffleSwitch(c), OOLMusicSyncSwitch(c)] + sets)
+                       OOLShuffleSwitch(c), OOLMusicSyncSwitch(c),
+                       OOLChristmasLightsSwitch(c), OOLChristmasMusicSwitch(c)] + sets)
 
 
 class OOLTimerSwitch(OOLEntity, SwitchEntity):
@@ -208,3 +212,143 @@ class OOLMusicSyncSwitch(OOLEntity, SwitchEntity, RestoreEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set(False)
+
+
+class OOLChristmasLightsSwitch(OOLEntity, SwitchEntity):
+    """HomeKit "Christmas Lights": the hub light's plain on/off as a switch.
+
+    On sends the same frames as the light entity's plain turn_on; off sends the normal off frame (a6 09 00), repeated as the Off repeats option says."""
+
+    _attr_name = "Christmas Lights"
+    _attr_icon = "mdi:string-lights"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "christmas_lights")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data.on
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        # The hub can restart a song that was paused before the lights went off as soon as it is
+        # powered on again. Remember whether music was playing, and if it was not, pause it again
+        # when the hub brings it back (unless someone starts music on purpose meanwhile).
+        c = self.coordinator
+        was_on = c.data.on
+        was_playing = c.data.play_status in PLAYING
+        q = c.queue
+        bodies = eng.plan_light_on(c.data, q.mode)
+        await c.async_send(bodies)
+        if was_on or was_playing:
+            return
+        seq = music_requests(c)
+        if c.data.play_status in PLAYING:
+            await self._pause_unwanted(seq)
+        self.hass.async_create_background_task(self._watch_for_resume(seq), "ool_christmas_lights_music_watch")
+
+    async def _pause_unwanted(self, seq: int) -> None:
+        c = self.coordinator
+        if music_requests(c) != seq or not c.data.on or c.data.play_status not in PLAYING:
+            return
+        await c.async_send([p.body_music_pause()])
+
+    async def _watch_for_resume(self, seq: int) -> None:
+        """Poll gently (every RESUME_WATCH_STEP s, for RESUME_WATCH_SECONDS s) and pause a song the hub restarted."""
+        c = self.coordinator
+        waited = 0.0
+        while waited < RESUME_WATCH_SECONDS:
+            await asyncio.sleep(RESUME_WATCH_STEP)
+            waited += RESUME_WATCH_STEP
+            if music_requests(c) != seq or not c.data.on:
+                return
+            if c.queue.busy or c.queue.show is not None:
+                continue
+            try:
+                await c.async_request_refresh()
+            except Exception:   # noqa: BLE001 - a failed poll is retried on the next step
+                continue
+            if c.data.play_status in PLAYING:
+                await self._pause_unwanted(seq)
+                return
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_send([p.body_power(False)])
+
+
+PLAYING = (1, 3)               # play_status: 1 playing, 3 resumed (2 paused, 0 idle)
+RESUME_WATCH_SECONDS = 12.0    # how long Christmas Lights watches for a song the hub restarts by itself
+RESUME_WATCH_STEP = 3.0        # seconds between those status reads
+
+
+def music_requests(coordinator) -> int:
+    """Counts deliberate music starts (Christmas Music on), so the lights switch does not pause them."""
+    return getattr(coordinator, "_ool_music_requests", 0)
+
+
+CHRISTMAS_LIGHTSHOW = (0, 4)   # theme 0 "Christmas LightShow", effect 4 "Lightshow" (the app's preset)
+
+
+class OOLChristmasMusicSwitch(OOLEntity, SwitchEntity):
+    """HomeKit "Christmas Music": one on/off control for shuffled, looping music of every playable song.
+
+    On: load the playlist with every song the paired speakers can play (if it is not already that set),
+    set Random mode, start the Christmas LightShow if the lights are off or not running a show, and
+    start playing. Off: pause (the hub has no stop frame; the app's stop is pause). Everything goes
+    out in one hub session. Random is always set, so shuffle-all is the default."""
+
+    _attr_name = "Christmas Music"
+    _attr_icon = "mdi:music-note"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "christmas_music")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data.play_status in (1, 3)   # 1 playing, 3 resumed
+
+    def playable_song_ids(self) -> list[int]:
+        """Songs 0-5, plus 6-11 only when an Operation 2 speaker is paired and no original-6 speaker is."""
+        c = self.coordinator
+        ids = list(range(6))
+        if c.songs_unlocked and c.op2_audio_devices and not c.original6_audio_devices:
+            ids += [sid for sid in range(6, 12)]
+        slots = c.hub_info.get("playlist_slots", 6)
+        return ids[:slots]
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        st = self.coordinator.data
+        return {"playlist_song_numbers": [s + 1 for s in st.songs if s != EMPTY_SLOT],
+                "music_mode": "Random" if st.play_mode == 1 else "Loop",
+                "playable_song_numbers": [s + 1 for s in self.playable_song_ids()]}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        c = self.coordinator
+        c._ool_music_requests = music_requests(c) + 1   # deliberate start: the lights watch must not pause it
+        st = c.data
+        wanted = self.playable_song_ids()
+        bodies: list[bytes] = []
+        loaded = {s for s in st.songs if s != EMPTY_SLOT}
+        if loaded != set(wanted):
+            bodies.append(c.playlist_frame(wanted))
+        if st.play_mode != 1:
+            bodies.append(p.body_music_mode(1))
+        q = c.queue
+        if not st.on:
+            bodies += eng.plan_light_on(st, q.mode)
+        in_color_mode = q.mode_known and q.mode == eng.MODE_COLOR
+        if not st.on or in_color_mode or st.theme not in PRESET_THEMES:
+            bodies.append(p.body_theme(*CHRISTMAS_LIGHTSHOW))
+        if st.play_status not in (1, 3):
+            sid = st.play_index if st.play_index in wanted else wanted[0]
+            if st.play_status == 2 and sid == st.play_index:
+                bodies.append(p.body_music_resume())
+            else:
+                bodies.append(p.body_music_play(sid))
+        if bodies:
+            await c.async_send(bodies)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        if self.coordinator.data.play_status in (1, 3):
+            await self.coordinator.async_send([p.body_music_pause()])
+

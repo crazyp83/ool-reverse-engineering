@@ -27,3 +27,4 @@ jobs:
           python3 tests/test_shows.py
           python3 tests/test_frenzy.py
           python3 tests/test_power_off.py
+          python3 tests/test_christmas_switches.py

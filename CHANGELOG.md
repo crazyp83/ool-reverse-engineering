@@ -2,6 +2,13 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.8.0 — 2026-12-17
+
+- **Christmas Lights and Christmas Music switches.** Two new switches for a simple Apple Home setup. **Christmas Lights** is the hub light's on/off as a switch. **Christmas Music** is one on/off music control: on loads the playlist with every song the paired speakers can play (songs 1–6, plus 7–12 only when an Operation 2 speaker is paired and no previous-generation speaker is) if it is not already that set, sets Random, starts the Christmas LightShow if the lights are off or not running a show, and plays or resumes, all in one hub session; off pauses. Random is always set, so shuffled playback of all playable songs is the default and a separate Shuffle tile is not needed.
+- **Lights on no longer brings back stopped music.** The hub can restart a song it remembered when it is powered on again. When Christmas Lights turns the lights on and music was not playing before, it pauses that song again: right away if the status read after power-on shows it playing, otherwise within about 12 seconds (status checked every 3 seconds). Music that was playing keeps playing, and music started on purpose with Christmas Music during that time is left alone.
+- **Docs.** The Home Assistant guide describes the two switches and a two-tile HomeKit Bridge filter.
+- New offline tests (`tests/test_christmas_switches.py`).
+
 ## 0.7.3 — 2026-12-16
 
 - **HACS brand check.** Removed the stray `README.md` from `custom_components/ool/brand/`. HACS and hassfest only allow the brand image files (`icon.png`, `icon@2x.png`, `logo.png`, `logo@2x.png` and their `dark_` variants) in that folder, so the extra file made the HACS review fail. The images themselves are unchanged.

@@ -64,6 +64,8 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Holiday theme | `sensor` | 0.5.0. Today's holiday theme or `none`. Attributes: `key`, `auto_holiday`, `quiet_hours_now`, `themes`, `bridge` (xLights bridge counters), `music_sync_lights`, `homekit_sync` |
 | Frenzy hop interval | `number` (config) | 0.7.0. Seconds between hops of Random Frenzy or Christmas Frenzy, 0.25 to 30, default 1 (Christmas Frenzy starts at 0.25). Changing it speeds up or slows down a frenzy that is already running. Not exposed to HomeKit |
 | Sync other lights to music | `switch` | 0.5.0, off by default. Pulses the configured Hue/WLED lights in tempo while a song plays; does nothing with no lights configured |
+| Christmas Lights | `switch` | 0.8.0. The hub light's on/off as a switch, for a simple Apple Home tile. On sends the same frames as the light's plain turn on; off sends the normal off frame (with the Off command repeats). If the hub restarts a song it remembered when the lights come back on, and music was not playing before, the switch pauses it again: right away if the status read after power-on shows it, otherwise within about 12 seconds (status is checked every 3 seconds). Music that was playing keeps playing |
+| Christmas Music | `switch` | 0.8.0. One on/off music control. On loads the playlist with every song the paired speakers can play if it does not already hold that set (songs 1–6, plus 7–12 only when an Operation 2 speaker is paired and no previous-generation speaker is), sets Random, starts the Christmas LightShow if the lights are off or not running a show, and plays (or resumes paused music), all in one hub session. Off pauses, because the hub has no stop frame. On = playing or resumed |
 
 Danger-zone buttons and services are not exposed to Apple Home.
 
@@ -458,6 +460,28 @@ HomeKit needs two things between Home Assistant and your Apple devices:
 On **Home Assistant OS** and on installs that use **host networking**, this usually just works. If Home Assistant is in a container that sits behind NAT (common on some macOS and Windows Docker setups) or on a **different VLAN** from the Apple devices, mDNS may not cross that boundary. In those cases use an mDNS reflector or repeater (for example Avahi, a router or access-point mDNS helper, or a similar tool) and publish port 21063 so it is reachable from the Apple network.
 
 Pair from the Home app on a network that can see the bridge: **+** → **Add Accessory** → scan or enter the pairing code Home Assistant shows. That code is a secret; do not commit it.
+
+### Two-tile setup: Christmas Lights and Christmas Music (0.8.0)
+
+For a simpler Apple Home, expose only the two 0.8.0 switches instead of the everyday set. **Christmas Lights** turns the lights and projectors on and off. **Christmas Music** plays every song the speakers can play on a looping shuffle with the Christmas LightShow when turned on, and pauses when turned off, so shuffle is always the default and no separate Shuffle tile is needed. The speaker's Play-Pause and Play-Stop tiles are not needed either.
+
+```yaml
+homekit:
+  - name: Orchestra of Lights
+    port: 21063
+    mode: bridge
+    filter:
+      include_entities:
+        - switch.orchestra_of_lights_hub_christmas_lights
+        - switch.orchestra_of_lights_hub_christmas_music
+    entity_config:
+      switch.orchestra_of_lights_hub_christmas_lights:
+        name: Christmas Lights
+      switch.orchestra_of_lights_hub_christmas_music:
+        name: Christmas Music
+```
+
+Changing the filter does not need re-pairing. Turning the lights off also stops the music, because the hub does that itself. The **Keep HomeKit bridge in sync** option for UI bridges still maintains the everyday set, so use the YAML filter above for the two-tile setup.
 
 ### Keeping the bridge's list up to date (no re-pairing)
 
