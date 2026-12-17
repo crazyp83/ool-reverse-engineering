@@ -30,6 +30,7 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Take a whole-display colour from xLights or FPP over DDP or E1.31 (off by default; one colour, at most 4 changes a second)
 - Run **Random Frenzy** and **Christmas Frenzy**, which hop between built-in looks in one held session
 - Expose seven everyday Apple Home tiles (the light, the speaker, Shuffle, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** picker) plus Siri scene scripts, without re-pairing when entities change
+- Or use just two Apple Home switches (0.8.0): **Christmas Lights** (on/off) and **Christmas Music** (on = every playable song on a looping shuffle with the Christmas LightShow; off = pause)
 
 Internet access is not required for day-to-day control. Optionally blocking the hub's internet access — with whatever firewall, parental-control, or DNS tool you already use — is a reasonable hardening step; local control keeps working.
 
@@ -50,7 +51,7 @@ The 2024 "V2" hub (FCC ID [GPO883047B](https://fccid.io/GPO883047B)) is an **ESP
 
 ## Home Assistant integration
 
-Version **0.7.2**. This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
+Version **0.8.0**. This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
 
 1. Read [docs/ool-user-guide.md](docs/ool-user-guide.md) for first-time hub setup in the official app, the hub password, and how to find the hub's address.
 2. Install the integration with [HACS](docs/home-assistant.md#install) (custom repository, until it is a default) or by copying `custom_components/ool` into your Home Assistant `custom_components` directory — that is `/config/custom_components/ool` on OS and Supervised, or the equivalent config folder on Container and Core. Restart, then add **Orchestra of Lights (unofficial)**.
@@ -97,7 +98,7 @@ A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assi
 
 ## Status
 
-Research and a working integration (**0.7.2**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. Listing in the official Home Assistant integrations catalog is tabled for now. For the default HACS store, see [docs/hacs-submission.md](docs/hacs-submission.md).
+Research and a working integration (**0.8.0**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. Listing in the official Home Assistant integrations catalog is tabled for now. For the default HACS store, see [docs/hacs-submission.md](docs/hacs-submission.md).
 
 ## About this project
 
