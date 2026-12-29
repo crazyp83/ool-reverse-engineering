@@ -122,14 +122,20 @@ class FakeCoordinator:
         self.client = types.SimpleNamespace(version="5.8.3", radio_version=4)
         self.config_entry = types.SimpleNamespace(unique_id="testhub", data={"host": "testhub"})
         self.last_music_start = 0.0
+        self.hold_sends: asyncio.Event | None = None
+        self.send_entered = asyncio.Event()
 
     def playlist_frame(self, ids):
         return p.body_playlist(ids, "5.8.3", 4)
 
     async def async_send(self, bodies):
         self.sent.append(list(bodies))
+        # Match the real coordinator: record a music start before waiting for the hub.
         if any(ex.is_music_start(b) for b in bodies):
             self.last_music_start = time.monotonic()
+        if self.hold_sends is not None:
+            self.send_entered.set()
+            await self.hold_sends.wait()
         for b in bodies:
             self._apply(b)
 
@@ -253,6 +259,24 @@ async def main():
     await settle(c)
     assert c.data.play_status in (1, 3) and PAUSE not in c.flat()
     ok("play_song / speaker start right after Lights on is not paused by the watch")
+
+    # 5c. a music start queued while the lights-on send is still waiting for the hub
+    c = FakeCoordinator(State(on=False, play_status=0), resume_on_power=False)
+    c.hold_sends = asyncio.Event()
+    s = sw.OOLChristmasLightsSwitch(c)
+    s.hass = FakeHass()
+    lights_task = asyncio.create_task(s.async_turn_on())
+    await c.send_entered.wait()
+    music_task = asyncio.create_task(c.async_send([p.body_music_play(2)]))
+    while len(c.sent) < 2:
+        await asyncio.sleep(0)  # music start is recorded before it waits for the hub
+    assert c.last_music_start > 0.0
+    c.hold_sends.set()
+    await lights_task
+    await music_task
+    await settle(c)
+    assert c.data.on is True and c.data.play_status in (1, 3) and PAUSE not in c.flat()
+    ok("music start queued during the lights-on send is not paused")
 
     # 6. lights off sends the normal off frame
     c = FakeCoordinator(State(on=True))

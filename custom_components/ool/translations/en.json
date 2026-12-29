@@ -13,7 +13,7 @@
         "title": "Reauthenticate Orchestra of Lights",
         "description": "The hub rejected the stored password. Enter the current hub password. Close the Orchestra of Lights phone app first: the hub accepts one client at a time.",
         "data": {
-          "key": "[%key:component::ool::config::step::user::data::key%]"
+          "key": "Hub password (key)"
         }
       }
     },
