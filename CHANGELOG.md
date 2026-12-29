@@ -2,6 +2,15 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.8.1 — 2026-12-28
+
+- **HomeKit sync removed.** The integration no longer rewrites a HomeKit Bridge it did not create. The **Keep HomeKit bridge in sync** option, `homekit_sync.py`, and the related strings are gone. Edit your own bridge and follow the include/exclude list in the Home Assistant guide.
+- **Admin-only danger-zone services.** `set_hub_password`, `reset_all_lights`, `bind_device`, `unbind_device`, `scan_and_bind_all` and `start_pairing_scan` are registered with `async_register_admin_service`. Playback and light services stay available to every user. The Danger zone switch and `confirm: true` are still required.
+- **Reauthentication.** A rejected hub password raises `ConfigEntryAuthFailed` instead of retrying every 30 seconds. Home Assistant prompts for the new password, the integration checks it against the hub, and the entry reloads.
+- **Wi-Fi join removed from Home Assistant.** The `wifi_join` service is gone. The low-level protocol helper remains marked experimental and unused by HA. Wi-Fi join stays unexposed until it is verified on hardware.
+- **Christmas Lights leaves deliberate music alone.** Every play or resume the integration sends records a timestamp. A song started from the speaker, `ool.play_song`, Christmas Music, or any other music start is not paused during the 12-second watch after the lights come on.
+- New offline tests (`tests/test_review_fixes.py`) and extra Christmas-switch coverage for a speaker/`play_song` start.
+
 ## 0.8.0 — 2026-12-17
 
 - **Christmas Lights and Christmas Music switches.** Two new switches for a simple Apple Home setup. **Christmas Lights** is the hub light's on/off as a switch. **Christmas Music** is one on/off music control: on loads the playlist with every song the paired speakers can play (songs 1–6, plus 7–12 only when an Operation 2 speaker is paired and no previous-generation speaker is) if it is not already that set, sets Random, starts the Christmas LightShow if the lights are off or not running a show, and plays or resumes, all in one hub session; off pauses. Random is always set, so shuffled playback of all playable songs is the default and a separate Shuffle tile is not needed.

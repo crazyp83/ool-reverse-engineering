@@ -17,10 +17,9 @@ from .const import (
 from .const import (
     CONF_AUTO_HOLIDAY, CONF_BRIDGE_ENABLED, CONF_BRIDGE_PORT, CONF_BRIDGE_POWER, CONF_BRIDGE_PROTOCOL,
     CONF_BRIDGE_RESTORE, CONF_BRIDGE_START, CONF_BRIDGE_THEME, CONF_BRIDGE_UNIVERSE, CONF_HUE_LIGHTS,
-    CONF_HOMEKIT_SYNC, CONF_QUIET_END, CONF_QUIET_START, CONF_TEAM_COLORS, CONF_WLED_LIGHTS)
+    CONF_QUIET_END, CONF_QUIET_START, CONF_TEAM_COLORS, CONF_WLED_LIGHTS)
 from .engine import ShowError, parse_set_map
 from .extras import parse_hhmm, parse_team_colors
-from .homekit_sync import find_bridge
 from .protocol import OOLAuthError, OOLClient, OOLConnectionError
 
 
@@ -47,6 +46,29 @@ class OOLConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
         })
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        """Start reauthentication after the hub rejects the stored password."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask for the current hub password, check it, and reload the entry."""
+        errors: dict[str, str] = {}
+        reauth_entry = self._get_reauth_entry()
+        if user_input is not None:
+            try:
+                await OOLClient(reauth_entry.data[CONF_HOST], user_input[CONF_KEY], DEFAULT_PORT).async_get_state()
+            except OOLAuthError:
+                errors["base"] = "invalid_auth"
+            except OOLConnectionError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    reauth_entry, data_updates={CONF_KEY: user_input[CONF_KEY]})
+        schema = vol.Schema({
+            vol.Required(CONF_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+        })
+        return self.async_show_form(step_id="reauth_confirm", data_schema=schema, errors=errors)
 
     @staticmethod
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -116,19 +138,12 @@ class OOLOptionsFlow(OptionsFlow):
                     errors[CONF_QUIET_END] = "quiet_needs_both"
             except ShowError:
                 errors[CONF_QUIET_START] = "bad_time"
-            hk = (data.get(CONF_HOMEKIT_SYNC) or "").strip()
-            data[CONF_HOMEKIT_SYNC] = hk
-            if hk:
-                bridge = find_bridge(self.hass.config_entries.async_entries("homekit"), hk)
-                if bridge is None:
-                    errors[CONF_HOMEKIT_SYNC] = "homekit_not_found"
-                elif bridge.source == "import":
-                    errors[CONF_HOMEKIT_SYNC] = "homekit_yaml"
             if not errors:
                 for k in (CONF_QUIET_START, CONF_QUIET_END):
                     if not data.get(k):
                         self._data.pop(k, None)
                         data.pop(k, None)
+                self._data.pop("homekit_sync_bridge", None)
                 self._data.update(data)
                 return await self.async_step_bridge()
             opts.update(user_input)
@@ -147,7 +162,6 @@ class OOLOptionsFlow(OptionsFlow):
                 vol.Required(CONF_AUTO_HOLIDAY, default=bool(opts.get(CONF_AUTO_HOLIDAY, False))): bool,
                 opt(CONF_QUIET_START): TimeSelector(),
                 opt(CONF_QUIET_END): TimeSelector(),
-                vol.Optional(CONF_HOMEKIT_SYNC, default=opts.get(CONF_HOMEKIT_SYNC, "")): TextSelector(),
             }),
         )
 

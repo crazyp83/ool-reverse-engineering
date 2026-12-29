@@ -73,7 +73,7 @@ refresh_devices:
 
 start_pairing_scan:
   name: Start pairing scan (danger zone)
-  description: Start an active RF scan for nearby unpaired lights and speakers (a5 ff), like the app's Scan button. If Bluetooth audio is on it is turned off first, as the app does. Requires the Danger zone unlocked switch and confirm true.
+  description: Admin only. Start an active RF scan for nearby unpaired lights and speakers (a5 ff), like the app's Scan button. If Bluetooth audio is on it is turned off first, as the app does. Requires the Danger zone unlocked switch and confirm true.
   fields:
     confirm:
       name: Confirm
@@ -85,7 +85,7 @@ start_pairing_scan:
 
 bind_device:
   name: Pair a device (danger zone)
-  description: Pair one or more scanned devices to the hub (a5 01). The device key is the 12-character hex key from the Paired devices sensor attributes or the result of start_pairing_scan; it must be listed by the hub and not yet paired. Requires the Danger zone unlocked switch and confirm true.
+  description: Admin only. Pair one or more scanned devices to the hub (a5 01). The device key is the 12-character hex key from the Paired devices sensor attributes or the result of start_pairing_scan; it must be listed by the hub and not yet paired. Requires the Danger zone unlocked switch and confirm true.
   fields:
     device:
       name: Device key(s)
@@ -112,7 +112,7 @@ bind_device:
 
 unbind_device:
   name: Unpair a device (danger zone)
-  description: Remove one or more paired devices from the hub (a5 02). The device key must currently be paired. The device stops responding until it is paired again. Requires the Danger zone unlocked switch and confirm true.
+  description: Admin only. Remove one or more paired devices from the hub (a5 02). The device key must currently be paired. The device stops responding until it is paired again. Requires the Danger zone unlocked switch and confirm true.
   fields:
     device:
       name: Device key(s)
@@ -139,7 +139,7 @@ unbind_device:
 
 reset_all_lights:
   name: Reset all lights (danger zone)
-  description: Send the app's Reset All Lights command (a6 0c). Paired devices can be dropped on the RF side and may need to be paired again (use start_pairing_scan then bind_device, or the app). Requires the Danger zone unlocked switch and confirm true. Relocks the Danger zone afterwards.
+  description: Admin only. Send the app's Reset All Lights command (a6 0c). Paired devices can be dropped on the RF side and may need to be paired again (use start_pairing_scan then bind_device, or the app). Requires the Danger zone unlocked switch and confirm true. Relocks the Danger zone afterwards.
   fields:
     confirm:
       name: Confirm
@@ -151,7 +151,7 @@ reset_all_lights:
 
 set_hub_password:
   name: Set hub password (danger zone)
-  description: Change the hub password (a0 02). On success the new key is saved in the integration's config entry. Forgetting it locks every client out. 6-10 printable characters. Requires the Danger zone unlocked switch and confirm true. Note that automations and scripts store the password in their configuration and traces, so call this from Developer tools.
+  description: Admin only. Change the hub password (a0 02). On success the new key is saved in the integration's config entry. Forgetting it locks every client out. 6-10 printable characters. Requires the Danger zone unlocked switch and confirm true. Note that automations and scripts store the password in their configuration and traces, so call this from Developer tools.
   fields:
     new_password:
       name: New password
@@ -168,42 +168,9 @@ set_hub_password:
       selector:
         boolean:
 
-wifi_join:
-  name: Join Wi-Fi (danger zone)
-  description: Tell the hub to join a Wi-Fi network (a1 01), as the app's Wi-Fi setup does. The password is never logged. The hub may disconnect while it switches network. Requires the Danger zone unlocked switch and confirm true.
-  fields:
-    ssid:
-      name: SSID
-      description: Network name (1-32 characters).
-      required: true
-      selector:
-        text:
-    password:
-      name: Password
-      description: Network password (up to 63 characters; empty for an open network).
-      selector:
-        text:
-          type: password
-    auth:
-      name: Auth mode
-      description: The hub's own auth-mode number from its Wi-Fi scan list. Default 3 (WPA2-PSK, inferred).
-      default: 3
-      selector:
-        number:
-          min: 0
-          max: 255
-          mode: box
-    confirm:
-      name: Confirm
-      description: Must be true. The Danger zone switch must also be on, or nothing is sent.
-      required: true
-      default: false
-      selector:
-        boolean:
-
 scan_and_bind_all:
   name: Scan and bind all (danger zone)
-  description: Active RF scan (a5 ff), then bind every unbound device the scan found, in the order the hub listed them (the app's OnScanClicked + OnBinAllClicked2 flow, also used after a reset). Bluetooth audio is turned off first if it is on, and is not turned back on (the app does the same). Already-paired devices are left alone. Requires the Danger zone unlocked switch and confirm true.
+  description: Admin only. Active RF scan (a5 ff), then bind every unbound device the scan found, in the order the hub listed them (the app's OnScanClicked + OnBinAllClicked2 flow, also used after a reset). Bluetooth audio is turned off first if it is on, and is not turned back on (the app does the same). Already-paired devices are left alone. Requires the Danger zone unlocked switch and confirm true.
   fields:
     timeout:
       name: Scan timeout

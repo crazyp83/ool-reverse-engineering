@@ -8,7 +8,7 @@ The work was done for **interoperability**, so the hub, speakers, and light show
 
 ## Disclaimer
 
-Use this at your own risk. Talking to the hub with unofficial software can change pairing, Wi-Fi, or the hub password, and some commands can unpair every light and speaker. **Firmware updates are intentionally blocked** in the client and in the Home Assistant integration. The "danger zone" commands (pairing, unpairing, reset, password, and Wi-Fi) stay locked until you unlock them on purpose. Keep a backup of your official-app setup before you experiment.
+Use this at your own risk. Talking to the hub with unofficial software can change pairing or the hub password, and some commands can unpair every light and speaker. **Firmware updates are intentionally blocked** in the client and in the Home Assistant integration. The "danger zone" commands (pairing, unpairing, reset and password) stay locked until you unlock them on purpose, and those services are admin-only. Wi-Fi join is not exposed in Home Assistant until it is verified on hardware. Keep a backup of your official-app setup before you experiment.
 
 ## What works
 
@@ -29,7 +29,7 @@ Against hub firmware **5.8.3** (radio version 4) the local protocol and integrat
 - Pulse Hue/WLED lights in tempo with OOL songs (off by default), run countdowns to any time (`ool.run_countdown`), and block music during quiet hours
 - Take a whole-display colour from xLights or FPP over DDP or E1.31 (off by default; one colour, at most 4 changes a second)
 - Run **Random Frenzy** and **Christmas Frenzy**, which hop between built-in looks in one held session
-- Expose seven everyday Apple Home tiles (the light, the speaker, Shuffle, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** picker) plus Siri scene scripts, without re-pairing when entities change
+- Document which Orchestra of Lights entities to include or leave off when you edit your own HomeKit Bridge (seven everyday tiles, or the two Christmas switches)
 - Or use just two Apple Home switches (0.8.0): **Christmas Lights** (on/off) and **Christmas Music** (on = every playable song on a looping shuffle with the Christmas LightShow; off = pause)
 
 Internet access is not required for day-to-day control. Optionally blocking the hub's internet access — with whatever firewall, parental-control, or DNS tool you already use — is a reasonable hardening step; local control keeps working.
@@ -51,7 +51,7 @@ The 2024 "V2" hub (FCC ID [GPO883047B](https://fccid.io/GPO883047B)) is an **ESP
 
 ## Home Assistant integration
 
-Version **0.8.0**. This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
+Version **0.8.1**. This works on Home Assistant OS, Supervised, Container, and Core. The usual path:
 
 1. Read [docs/ool-user-guide.md](docs/ool-user-guide.md) for first-time hub setup in the official app, the hub password, and how to find the hub's address.
 2. Install the integration with [HACS](docs/home-assistant.md#install) (custom repository, until it is a default) or by copying `custom_components/ool` into your Home Assistant `custom_components` directory — that is `/config/custom_components/ool` on OS and Supervised, or the equivalent config folder on Container and Core. Restart, then add **Orchestra of Lights (unofficial)**.
@@ -59,7 +59,7 @@ Version **0.8.0**. This works on Home Assistant OS, Supervised, Container, and C
 
 The Home Assistant host must be able to open **TCP port 8087** to the hub. That is typically the same LAN or VLAN; if they are on different segments, allow that port between them. A DHCP reservation in your router (any brand) keeps the address stable, but it is not required if you use a hostname that already stays current.
 
-You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, a Show select, flash, show, theme, countdown and Frenzy services, a Holiday theme sensor, optional Hue/WLED music sync, an optional xLights/FPP bridge, optional per-set plug switches and hub watchdog, and optional HomeKit exposure with the seven everyday tiles and Siri scenes. Full entity and service reference, example automations, HomeKit notes, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
+You will get a light, a speaker (play/pause/resume/volume), theme and effect controls, playlist slots, the hub timer, a paired-device count, a Show select, flash, show, theme, countdown and Frenzy services, a Holiday theme sensor, optional Hue/WLED music sync, an optional xLights/FPP bridge, optional per-set plug switches and hub watchdog, and HomeKit notes for editing your own bridge (seven everyday tiles, or the two Christmas switches). Full entity and service reference, example automations, HomeKit include/exclude lists, and troubleshooting: [docs/home-assistant.md](docs/home-assistant.md).
 
 The declared HACS minimum is Home Assistant **2026.3.0**, which is the version that loads brand images from `custom_components/ool/brand/`.
 
@@ -98,7 +98,7 @@ A stand-alone client lives in `tools/ool_client.py`. Offline tests (no Home Assi
 
 ## Status
 
-Research and a working integration (**0.8.0**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. Listing in the official Home Assistant integrations catalog is tabled for now. For the default HACS store, see [docs/hacs-submission.md](docs/hacs-submission.md).
+Research and a working integration (**0.8.1**) as of December 2026, tested against firmware 5.8.3. The 2.4 GHz radio capture is not done. Listing in the official Home Assistant integrations catalog is tabled for now. For the default HACS store, see [docs/hacs-submission.md](docs/hacs-submission.md).
 
 ## About this project
 

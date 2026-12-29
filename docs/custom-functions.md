@@ -179,7 +179,7 @@ Ranked by value first, then by how soon it pays off. Ideas 3 and 4 jump ahead of
 | Countdowns | `ool.run_countdown`, **Christmas morning** show, custom-date template and blueprint | Built on the show engine; last 10 s count down one colour a second |
 | Smarter schedules | Quiet hours option (music start refused), example automations and a blueprint for presence, weather, wind and late hours | All examples disabled |
 | xLights / FPP | DDP or E1.31 receiver (off by default) mapping 3 channels to the whole display, optional power and theme channels | One held session, at most 4 changes/s, latest value wins, yields to any other command, restores the earlier look |
-| Siri / Apple Home | Five scripts (`examples/homekit_scenes.yaml`) and an option that keeps a UI HomeKit Bridge's list in sync | YAML bridges use `include_entity_globs`; no re-pairing either way |
+| Siri / Apple Home | Seven scripts (`examples/homekit_scenes.yaml`). Edit your own HomeKit Bridge and include the everyday tiles or the two Christmas switches | This integration never creates or rewrites a HomeKit Bridge; YAML bridges use `include_entity_globs` |
 
 Still not possible: addressing one set, beat-accurate sync (the hub does not report position), and streaming faster than the hub accepts.
 

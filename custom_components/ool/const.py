@@ -74,14 +74,12 @@ DANGER_UNLOCK_SECONDS = 120          # the Danger zone switch relocks itself aft
 DEVICE_REFRESH_MINUTES = 10          # paired-device list poll (a5 00 01); also on demand
 MAX_DEVICES_PER_FRAME = 12
 PASSWORD_MIN_LEN, PASSWORD_MAX_LEN = 6, 10   # enforced by the app UI ("Enter 6-10 characters")
-WIFI_DEFAULT_AUTH = 3                # INFERRED esp32 wifi_auth_mode_t WPA2_PSK; the app copies the "PW" value from the hub's own scan list
 SERVICE_REFRESH_DEVICES = "refresh_devices"
 SERVICE_START_PAIRING_SCAN = "start_pairing_scan"
 SERVICE_BIND_DEVICE = "bind_device"
 SERVICE_UNBIND_DEVICE = "unbind_device"
 SERVICE_RESET_ALL_LIGHTS = "reset_all_lights"
 SERVICE_SET_HUB_PASSWORD = "set_hub_password"
-SERVICE_WIFI_JOIN = "wifi_join"
 SERVICE_SCAN_AND_BIND_ALL = "scan_and_bind_all"
 
 # Product id (little-endian u16 at the start of each 6-byte device key) -> name, from the app's m0/c.java
@@ -291,7 +289,6 @@ CONF_BRIDGE_START = "bridge_start_channel"
 CONF_BRIDGE_POWER = "bridge_power_channel"
 CONF_BRIDGE_THEME = "bridge_theme_channel"
 CONF_BRIDGE_RESTORE = "bridge_restore"
-CONF_HOMEKIT_SYNC = "homekit_sync_bridge"   # HomeKit Bridge name to keep in sync ("" = off)
 SERVICE_APPLY_THEME = "apply_theme"
 SERVICE_RUN_COUNTDOWN = "run_countdown"
 
