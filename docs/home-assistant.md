@@ -1,6 +1,6 @@
 # Home Assistant integration
 
-Domain: `ool`. Version: **0.7.2**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
+Domain: `ool`. Version: **0.8.1**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
 
 ## Install
 
@@ -35,6 +35,8 @@ Close the official Orchestra of Lights app completely before you add or reload t
 
 Fields: host, password. The password is stored in the config entry (Home Assistant's usual secret store for integrations) and is redacted from diagnostics. A failed login (wrong password or unreachable hub) is reported in the flow and can be retried.
 
+If the hub later rejects the stored password, Home Assistant starts a reauthentication flow. Enter the current hub password; the integration checks it against the hub, stores it, and reloads the entry. You do not need to delete and add the integration again.
+
 ## Entities
 
 All entities belong to one device, **Orchestra of Lights Hub**.
@@ -53,7 +55,7 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Timer | `switch` | Arms the hub's daily schedule |
 | Timer on time / off time | `time` | 24-hour local times |
 | Bluetooth audio | `switch` | Explicit `a6 0d` |
-| Danger zone unlocked | `switch` (config) | Off after restart; relocks after 120 seconds and after reset / password / Wi-Fi |
+| Danger zone unlocked | `switch` (config) | Off after restart; relocks after 120 seconds and after reset / password |
 | Refresh paired devices | `button` (diagnostic) | Read the list now |
 | Start pairing mode | `button` (config, disabled until unlocked) | Active RF scan |
 | Scan and bind all | `button` (config, disabled until unlocked) | Scan, then bind every unbound device found |
@@ -61,10 +63,10 @@ All entities belong to one device, **Orchestra of Lights Hub**.
 | Show | `select` | **None** plus every loaded show. Picking a show runs it; picking None stops it and restores the earlier state. Attributes: current step, start time, last result, show files that failed to load |
 | Watchdog power cycles | `sensor` (diagnostic) | How many times the watchdog power-cycled the hub. Attributes: enabled, threshold, consecutive failed polls, last power cycle, last skip reason, queue and flash counters |
 | Set &lt;name&gt; | `switch` | One per line of the **Sets** option. Mirrors and drives that set's smart plug. Not created when no plugs are configured |
-| Holiday theme | `sensor` | 0.5.0. Today's holiday theme or `none`. Attributes: `key`, `auto_holiday`, `quiet_hours_now`, `themes`, `bridge` (xLights bridge counters), `music_sync_lights`, `homekit_sync` |
+| Holiday theme | `sensor` | 0.5.0. Today's holiday theme or `none`. Attributes: `key`, `auto_holiday`, `quiet_hours_now`, `themes`, `bridge` (xLights bridge counters), `music_sync_lights` |
 | Frenzy hop interval | `number` (config) | 0.7.0. Seconds between hops of Random Frenzy or Christmas Frenzy, 0.25 to 30, default 1 (Christmas Frenzy starts at 0.25). Changing it speeds up or slows down a frenzy that is already running. Not exposed to HomeKit |
 | Sync other lights to music | `switch` | 0.5.0, off by default. Pulses the configured Hue/WLED lights in tempo while a song plays; does nothing with no lights configured |
-| Christmas Lights | `switch` | 0.8.0. The hub light's on/off as a switch, for a simple Apple Home tile. On sends the same frames as the light's plain turn on; off sends the normal off frame (with the Off command repeats). If the hub restarts a song it remembered when the lights come back on, and music was not playing before, the switch pauses it again: right away if the status read after power-on shows it, otherwise within about 12 seconds (status is checked every 3 seconds). Music that was playing keeps playing |
+| Christmas Lights | `switch` | 0.8.0. The hub light's on/off as a switch, for a simple Apple Home tile. On sends the same frames as the light's plain turn on; off sends the normal off frame (with the Off command repeats). If the hub restarts a song it remembered when the lights come back on, and music was not playing before, the switch pauses it again: right away if the status read after power-on shows it, otherwise within about 12 seconds (status is checked every 3 seconds). Music that was playing keeps playing. A song started on purpose during that window (the speaker, `ool.play_song`, Christmas Music, or any other play/resume the integration sends) is left alone |
 | Christmas Music | `switch` | 0.8.0. One on/off music control. On loads the playlist with every song the paired speakers can play if it does not already hold that set (songs 1–6, plus 7–12 only when an Operation 2 speaker is paired and no previous-generation speaker is), sets Random, starts the Christmas LightShow if the lights are off or not running a show, and plays (or resumes paused music), all in one hub session. Off pauses, because the hub has no stop frame. On = playing or resumed |
 
 Danger-zone buttons and services are not exposed to Apple Home.
@@ -86,7 +88,7 @@ Safe (no danger-zone unlock):
 | `apply_theme` | `theme` (key, name or `today`), `include_ool`, `include_other_lights`, `brightness` | 0.5.0. Holiday library on the display and on Hue/WLED lights; returns what it did |
 | `run_countdown` | `target`, optional `name`, `theme`/`effect`/`color`, `final_theme`/`final_effect`/`final_color`, `song`, `hold_seconds` | 0.5.0. Builds and runs a countdown show; target at most 1 h 50 min away |
 
-Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is sent):
+Danger zone (admin only; the unlock switch must be on **and** `confirm: true`, or nothing is sent). Playback and light services stay available to every user:
 
 | Service | Fields | Notes |
 |---------|--------|-------|
@@ -95,10 +97,11 @@ Danger zone (the unlock switch must be on **and** `confirm: true`, or nothing is
 | `unbind_device` | `device`, optional `group`, `confirm` | Device stops responding until paired again |
 | `reset_all_lights` | `confirm` | Can unpair devices. Relocks the danger zone afterwards |
 | `set_hub_password` | `new_password`, `confirm` | 6–10 characters. Forgetting it locks every client out. Avoid storing this in automations |
-| `wifi_join` | `ssid`, `password`, optional `auth` (default 3 = WPA2-PSK, inferred), `confirm` | The hub may drop off while it switches network |
 | `scan_and_bind_all` | optional `timeout` (5–120 s, default 30), `confirm` | App's scan + bind-all path. Bluetooth is not turned back on. Already-paired devices are left alone. Tested on a fake hub only |
 
-Always blocked, even with the danger zone unlocked: firmware update (`a6 bb` and the older `a6 0b`), `a6 08`, group rename (`a5 03`), Wi-Fi scan (`a1 00`).
+Wi-Fi join is intentionally not exposed. The join frame has not been verified on a real hub (the default auth mode is inferred, and the length prefix is a fixed 19), and a bad join can take the hub off the network. Use the official app to join Wi-Fi.
+
+Always blocked, even with the danger zone unlocked: firmware update (`a6 bb` and the older `a6 0b`), `a6 08`, group rename (`a5 03`), Wi-Fi scan (`a1 00`), and Wi-Fi join (`a1 01`) from Home Assistant.
 
 ## Flashes, shows and smart plugs (0.4.0)
 
@@ -448,7 +451,13 @@ An arrival-based automation is not included; it needs a real presence sensor or 
 
 ## HomeKit Bridge
 
-Use Home Assistant's built-in **HomeKit Bridge** integration and include the everyday controls: the light, the speaker, the Shuffle switch, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** television picker (one tile for every distinct show). Leave off playlist slots, Effect style, Show, buttons and sensors: HomeKit has no dropdown, so each select becomes a "power strip" with one outlet per choice. Do **not** expose the danger-zone switch, pairing buttons, password, or Wi-Fi services.
+Use Home Assistant's built-in **HomeKit Bridge** integration. This integration does **not** create or rewrite a HomeKit Bridge. Edit the bridge yourself and include only the OOL entities you want.
+
+**Include** (everyday set): the light, the speaker, the Shuffle switch, Bluetooth audio, the hub timer, Sync other lights to music, and the **OOL Shows** television picker (one tile for every distinct show). For a simpler two-tile setup, include only **Christmas Lights** and **Christmas Music**.
+
+**Leave off:** playlist slots, Effect style, Show, Music mode, buttons, sensors, numbers and times. HomeKit has no dropdown, so each select becomes a "power strip" with one outlet per choice. Do **not** expose the danger-zone switch, pairing buttons, Reset all lights, or any password control. Scripts and scenes stay in Home Assistant (Siri through Home Assistant, automations); add them to the bridge only if you want those extra tiles.
+
+Entity ids below assume the default device name. Change them if you renamed the hub.
 
 Apple Home will show an uncertified-accessory warning; that is expected. Add the accessory anyway and pick a room.
 
@@ -481,11 +490,11 @@ homekit:
         name: Christmas Music
 ```
 
-Changing the filter does not need re-pairing. Turning the lights off also stops the music, because the hub does that itself. The **Keep HomeKit bridge in sync** option for UI bridges still maintains the everyday set, so use the YAML filter above for the two-tile setup.
+Changing the filter does not need re-pairing. Turning the lights off also stops the music, because the hub does that itself. For a UI-configured bridge, include the same two switches in the bridge's entity filter.
 
 ### Keeping the bridge's list up to date (no re-pairing)
 
-Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the bridge, keeps its accessory ids, and Apple Home shows the new accessories within a minute or so. Two ways to have new OOL features appear automatically:
+Adding entities to a bridge's filter never needs re-pairing: HomeKit reloads the bridge, keeps its accessory ids, and Apple Home shows the new accessories within a minute or so. Edit the bridge yourself when you want a new OOL entity on Apple Home:
 
 - **Bridge set up in YAML:** use domain-specific globs instead of a fixed list (or a catch-all `*.orchestra_of_lights_hub*`). Home Assistant applies `include_entity_globs` before `exclude_entity_globs`, so a catch-all include would keep playlist slots even if you also excluded `select.*`. An entity listed in `exclude_entities` does win over an include glob.
 
@@ -528,9 +537,9 @@ The **Shuffle** switch (on = Random, off = Loop) is used instead of the Music mo
   The speaker stays a regular play/pause accessory (`device_class` unset). Giving it Television or Receiver would also work on this bridge, but a second TV-style tile is not useful and Apple prefers those types in accessory mode. Switch tiles use the standard switch icon; in the Home app, open a tile → settings → tap the icon to pick a better one (for example string lights or a speaker). Home Assistant applies `entity_config` `name:` on reload; Apple Home sometimes keeps the name from first pairing, so rename a tile there if it does not update.
 
   Then run **HomeKit: Reload** (`homekit.reload`). Keep the same `name` and `port`, or Home Assistant creates a new bridge that needs a new pairing. Removed tiles disappear in the Home app within a minute or so (force-close the app if they linger). You can then make real HomeKit scenes from the show-script switches, which work with Siri and Home automations.
-- **Bridge set up in the UI:** on options page 2 set **Keep HomeKit bridge in sync** to the bridge's name. On start-up and whenever entities are added, removed or renamed (debounced 15 s), the integration rewrites that bridge's include list to the everyday entities above (including Shuffle, not the Music mode select) plus scripts and scenes whose id starts with `ool_` or whose name starts with "OOL". It never adds selects (playlist slots, Effect style, Show, Music mode), buttons, sensors, the danger-zone switch, or anything named like pairing, unpairing, reset, password or Wi-Fi. It keeps any non-OOL entities already on the list, and does nothing if the list is unchanged. HomeKit reloads the same entry, so the pairing stays. The option refuses a YAML bridge (Home Assistant re-imports YAML filters at every start). Status is in the Holiday theme sensor's `homekit_sync` attribute.
+- **Bridge set up in the UI:** open the HomeKit Bridge, choose **Configure**, and edit the include list yourself. Add the everyday entities above (the light, speaker, Shuffle, Bluetooth audio, hub timer, Sync other lights to music, and OOL Shows) or the two Christmas switches. Leave off selects, buttons, sensors, the danger-zone switch, and pairing or reset buttons. Entities from other integrations stay as you set them; this integration never changes the bridge.
 
-HomeKit allows **150 accessories per bridge**, the bridge itself included. The sync refuses to write a list longer than 149. The recommended everyday set is the seven hub tiles (light, speaker, Shuffle, Bluetooth audio, hub timer, Sync other lights to music, and OOL Shows) plus your show scripts (well under the limit). If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
+HomeKit allows **150 accessories per bridge**, the bridge itself included. The recommended everyday set is the seven hub tiles (light, speaker, Shuffle, Bluetooth audio, hub timer, Sync other lights to music, and OOL Shows), well under the limit. If an accessory looks stale after an entity changes type, use **HomeKit: Reset accessory** (`homekit.reset_accessory`) on that one entity instead of re-pairing.
 
 ### Optional advanced example: republishing mDNS from a NAT container
 
@@ -538,7 +547,7 @@ This is **not** required for Home Assistant OS or for a container with working m
 
 ## Danger zone
 
-The danger-zone switch starts off and relocks after two minutes, and after a reset, password change, or Wi-Fi join. Services still require `confirm: true`. Firmware update is never offered. These controls were tested against a simulated hub for byte-accurate frames; reset, bind, unbind, password, and Wi-Fi were not exercised on a live show as part of shipping this version. A live `a6 0c` sent during early research unpaired most devices; see [findings-log.md](findings-log.md).
+The danger-zone switch starts off and relocks after two minutes, and after a reset or password change. Danger-zone services are admin-only and still require `confirm: true`. Firmware update is never offered. Wi-Fi join is intentionally not exposed until it is verified on hardware. These controls were tested against a simulated hub for byte-accurate frames; reset, bind, unbind and password were not exercised on a live show as part of shipping this version. A live `a6 0c` sent during early research unpaired most devices; see [findings-log.md](findings-log.md).
 
 ## Limitations
 
@@ -559,7 +568,7 @@ The danger-zone switch starts off and relocks after two minutes, and after a res
 
 | Symptom | What to try |
 |---------|-------------|
-| Integration cannot connect | Confirm the host, that the Home Assistant machine can open TCP 8087 to the hub, and that the official app is fully closed. Wrong password fails auth. |
+| Integration cannot connect | Confirm the host, that the Home Assistant machine can open TCP 8087 to the hub, and that the official app is fully closed. Wrong password fails auth. If the hub password changed, use the reauthentication prompt in Settings → Devices & services. |
 | Official app will not connect | Close it fully, wait a couple of seconds for HA's session to drop, try again. |
 | Port 8087 accepts no connections, ping still works | Power-cycle the hub (unplug about 10 seconds). Since 0.7.0 Home Assistant raises a Repair for this after about 90 seconds. Close the phone app first and never leave a second client retrying against an idle one. |
 | Lights came on when a song started | Expected. Turn the light off separately if you only wanted audio. |

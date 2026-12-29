@@ -8,6 +8,7 @@ Run from the repository root:  python3 tests/test_christmas_switches.py
 import asyncio
 import importlib.util
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -120,12 +121,15 @@ class FakeCoordinator:
         self.queue = types.SimpleNamespace(mode=eng.MODE_THEME, mode_known=True, busy=False, show=None)
         self.client = types.SimpleNamespace(version="5.8.3", radio_version=4)
         self.config_entry = types.SimpleNamespace(unique_id="testhub", data={"host": "testhub"})
+        self.last_music_start = 0.0
 
     def playlist_frame(self, ids):
         return p.body_playlist(ids, "5.8.3", 4)
 
     async def async_send(self, bodies):
         self.sent.append(list(bodies))
+        if any(ex.is_music_start(b) for b in bodies):
+            self.last_music_start = time.monotonic()
         for b in bodies:
             self._apply(b)
 
@@ -239,6 +243,16 @@ async def main():
     await settle(c)
     assert c.data.play_status in (1, 3) and PAUSE not in c.flat()
     ok("Christmas Music started right after Lights on is not paused by the watch")
+
+    # 5b. a song started from the speaker / ool.play_song during the watch is not paused
+    c = FakeCoordinator(State(on=False, play_status=0), resume_on_power=False)
+    s = sw.OOLChristmasLightsSwitch(c)
+    s.hass = FakeHass()
+    await s.async_turn_on()
+    await c.async_send([p.body_music_play(2)])
+    await settle(c)
+    assert c.data.play_status in (1, 3) and PAUSE not in c.flat()
+    ok("play_song / speaker start right after Lights on is not paused by the watch")
 
     # 6. lights off sends the normal off frame
     c = FakeCoordinator(State(on=True))

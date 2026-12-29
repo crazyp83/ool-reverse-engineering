@@ -72,7 +72,7 @@ class OOLBluetoothSwitch(OOLEntity, SwitchEntity):
 
 
 class OOLDangerZoneSwitch(OOLEntity, SwitchEntity):
-    """Unlocks the dangerous hub functions (scan/bind/unbind, reset all lights, hub password, Wi-Fi).
+    """Unlocks the dangerous hub functions (scan/bind/unbind, reset all lights, hub password).
 
     Off by default and after every restart; relocks itself 2 minutes after being turned on."""
 
@@ -280,9 +280,9 @@ RESUME_WATCH_SECONDS = 12.0    # how long Christmas Lights watches for a song th
 RESUME_WATCH_STEP = 3.0        # seconds between those status reads
 
 
-def music_requests(coordinator) -> int:
-    """Counts deliberate music starts (Christmas Music on), so the lights switch does not pause them."""
-    return getattr(coordinator, "_ool_music_requests", 0)
+def music_requests(coordinator) -> float:
+    """Timestamp of the last music start the integration sent, so Christmas Lights does not pause it."""
+    return getattr(coordinator, "last_music_start", 0.0)
 
 
 CHRISTMAS_LIGHTSHOW = (0, 4)   # theme 0 "Christmas LightShow", effect 4 "Lightshow" (the app's preset)
@@ -324,7 +324,6 @@ class OOLChristmasMusicSwitch(OOLEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         c = self.coordinator
-        c._ool_music_requests = music_requests(c) + 1   # deliberate start: the lights watch must not pause it
         st = c.data
         wanted = self.playable_song_ids()
         bodies: list[bytes] = []

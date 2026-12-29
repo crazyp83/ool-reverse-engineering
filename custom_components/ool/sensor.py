@@ -154,5 +154,4 @@ class OOLHolidayTheme(OOLEntity, SensorEntity):
                 "themes": [t.name for t in ex.THEMES.values()],
                 "bridge": None if c.bridge is None else {**c.bridge.stats, "active": c.bridge.active,
                                                           "error": c.bridge_error},
-                "music_sync_lights": len(c.hue_lights) + len(c.wled_lights),
-                "homekit_sync": getattr(c, "homekit_sync_status", None)}
+                "music_sync_lights": len(c.hue_lights) + len(c.wled_lights)}

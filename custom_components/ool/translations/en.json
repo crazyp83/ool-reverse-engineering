@@ -8,6 +8,13 @@
           "host": "Hub IP address",
           "key": "Hub password (key)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Orchestra of Lights",
+        "description": "The hub rejected the stored password. Enter the current hub password. Close the Orchestra of Lights phone app first: the hub accepts one client at a time.",
+        "data": {
+          "key": "[%key:component::ool::config::step::user::data::key%]"
+        }
       }
     },
     "error": {
@@ -15,7 +22,8 @@
       "invalid_auth": "The hub rejected the key"
     },
     "abort": {
-      "already_configured": "This hub is already configured"
+      "already_configured": "This hub is already configured",
+      "reauth_successful": "Reauthentication successful"
     }
   },
   "services": {
@@ -124,28 +132,6 @@
         "new_password": {
           "name": "New password",
           "description": "6-10 printable ASCII characters."
-        },
-        "confirm": {
-          "name": "Confirm",
-          "description": "Must be true; the Danger zone switch must also be on."
-        }
-      }
-    },
-    "wifi_join": {
-      "name": "Join Wi-Fi (danger zone)",
-      "description": "Tell the hub to join a Wi-Fi network (a1 01).",
-      "fields": {
-        "ssid": {
-          "name": "SSID",
-          "description": "Network name."
-        },
-        "password": {
-          "name": "Password",
-          "description": "Network password."
-        },
-        "auth": {
-          "name": "Auth mode",
-          "description": "Hub auth-mode number (default 3)."
         },
         "confirm": {
           "name": "Confirm",
@@ -375,8 +361,7 @@
           "team_colors": "Game Day team colours",
           "auto_holiday": "Auto holiday theme",
           "quiet_hours_start": "Quiet hours start",
-          "quiet_hours_end": "Quiet hours end",
-          "homekit_sync_bridge": "Keep HomeKit bridge in sync"
+          "quiet_hours_end": "Quiet hours end"
         },
         "data_description": {
           "hue_lights": "Lights that Apply theme colours and that pulse with the music (at most about one update a second each, the Hue bridge limit). A Hue room or zone light counts as one.",
@@ -384,8 +369,7 @@
           "team_colors": "Colours for the Game Day theme, separated by commas: names (blue, orange) or #RRGGBB. Empty uses blue and orange.",
           "auto_holiday": "Off by default. When on, show steps that say holiday_theme, and Apply theme with no theme, use today's holiday from the built-in calendar (Holiday theme sensor).",
           "quiet_hours_start": "Optional. From this time, starting music (play or resume) is refused, including songs inside shows. Pause still works.",
-          "quiet_hours_end": "When quiet hours end. Set both or neither; the window can cross midnight.",
-          "homekit_sync_bridge": "Optional. The name of a HomeKit Bridge set up in the UI (for example Orchestra of Lights). Its include list is kept equal to the everyday controls (the light, speaker, Music mode, Bluetooth audio, the hub timer, and Sync other lights to music) plus scripts and scenes named OOL or with ids starting ool_. Playlist slots, Effect style, Show, buttons and sensors are left off. The bridge reloads by itself and stays paired. Empty turns it off. For a bridge set up in YAML use include_entity_globs instead."
+          "quiet_hours_end": "When quiet hours end. Set both or neither; the window can cross midnight."
         }
       },
       "bridge": {
@@ -415,9 +399,7 @@
       "watchdog_needs_switch": "Pick a hub power switch before turning on the watchdog.",
       "bad_team_colors": "Use 1-4 colours separated by commas, for example 'blue, #ff6600'.",
       "bad_time": "Use a time like 22:00.",
-      "quiet_needs_both": "Set both quiet-hours times, or clear both.",
-      "homekit_not_found": "No HomeKit Bridge with that name. Use the bridge's name as shown under Settings, Devices and services, HomeKit Bridge.",
-      "homekit_yaml": "That HomeKit Bridge is configured in YAML, which overrides any change made here. Add include_entity_globs to its YAML filter instead (see the docs)."
+      "quiet_needs_both": "Set both quiet-hours times, or clear both."
     }
   },
   "selector": {

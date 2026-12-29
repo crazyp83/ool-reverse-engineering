@@ -262,7 +262,7 @@ Do not send these unless you intend the side effect. The Home Assistant integrat
 | `a5 ff` | Active RF scan |
 | `a0 02 01` + ASCII | Change the hub password (6–10 characters). Forgetting it locks every client out. Also mirrored to the cloud password topic when the hub is online. |
 | `a1 00` | Wi-Fi scan (always blocked in the integration) |
-| `a1 01` | Join a Wi-Fi network (`ssidLen`, `passLen`, `auth`, then the two strings) |
+| `a1 01` | Join a Wi-Fi network (`ssidLen`, `passLen`, `auth`, then the two strings). Experimental in the protocol client; the Home Assistant integration does not expose Wi-Fi join until it is verified on hardware |
 
 Bind and unbind layouts are in [pairing.md](pairing.md). Cloud MQTT can carry the same operations; see [network-and-cloud.md](network-and-cloud.md).
 

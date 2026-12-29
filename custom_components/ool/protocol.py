@@ -180,6 +180,9 @@ def wire(body: bytes) -> bytes:
     Identical to frame() except for the Wi-Fi join: the app (MyApp.c / BluetoothRevThread.a) writes a
     HARD-CODED length byte 19 (0x13), the value for its factory demo credentials ECHO / 7894561230,
     whatever the real SSID/password lengths are. We mirror the app byte for byte.
+
+    EXPERIMENTAL: Wi-Fi join is unused by the Home Assistant integration. It has not been verified
+    on a real hub; a bad join can take the hub off the network.
     """
     if body[:2] == bytes([OP_WIFI, 0x01]):
         return struct.pack("<H", 19) + body
@@ -300,7 +303,10 @@ def body_set_password(pw: str) -> bytes:
 
 
 def body_wifi(ssid: str, password: str, auth: int) -> bytes:
-    """MyApp.c(): a1 01 ssidLen passLen auth ssid pass. DANGER ZONE."""
+    """MyApp.c(): a1 01 ssidLen passLen auth ssid pass. DANGER ZONE.
+
+    EXPERIMENTAL and unused by Home Assistant. Wi-Fi join has not been verified on a real hub.
+    """
     s, w = ssid.encode("utf-8"), password.encode("utf-8")
     return bytes([OP_WIFI, 0x01, len(s), len(w), int(auth) & 0xFF]) + s + w
 
@@ -1016,7 +1022,13 @@ class OOLClient:
             raise OOLError("could not confirm the new password; check the hub before retrying")
 
     async def async_wifi_join(self, permit, ssid: str, password: str, auth: int, wait: float = 15.0) -> bool | None:
-        """a1 01 ...; the hub answers a1 01 01 (joined) or a1 01 00 (failed). None = no answer
+        """EXPERIMENTAL and unused by the Home Assistant integration.
+
+        Wi-Fi join (a1 01) has not been verified on a real hub. The default auth mode is inferred,
+        and the length prefix is a fixed 19 matching the official app. A bad join can take the hub
+        off the network. Do not call this from Home Assistant until it is verified on hardware.
+
+        The hub answers a1 01 01 (joined) or a1 01 00 (failed). None = no answer
         (the hub often drops the link while it switches network)."""
         body = body_wifi(ssid, password, auth)
         guard(body, permit)

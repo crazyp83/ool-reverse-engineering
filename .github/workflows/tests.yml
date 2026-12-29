@@ -23,8 +23,8 @@ jobs:
           python3 tests/test_danger.py
           python3 tests/test_engine.py
           python3 tests/test_extras.py
-          python3 tests/test_homekit_sync.py
           python3 tests/test_shows.py
           python3 tests/test_frenzy.py
           python3 tests/test_power_off.py
           python3 tests/test_christmas_switches.py
+          python3 tests/test_review_fixes.py

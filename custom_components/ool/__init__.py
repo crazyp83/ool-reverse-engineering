@@ -11,19 +11,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, Platform
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_HOMEKIT_SYNC,
     CONF_KEY, CONF_SHOW_ALL_SONGS, DANGER_UNLOCK_SECONDS, DEFAULT_PORT, DEVICE_REFRESH_MINUTES, DOMAIN, PASSWORD_MAX_LEN,
     PASSWORD_MIN_LEN, PLAY_STATUS, SCAN_INTERVAL_SECONDS, SERVICE_BIND_DEVICE, SERVICE_REFRESH_DEVICES,
     SERVICE_RESET_ALL_LIGHTS, SERVICE_SET_HUB_PASSWORD, SERVICE_START_PAIRING_SCAN, SERVICE_UNBIND_DEVICE,
-    SERVICE_SCAN_AND_BIND_ALL, SERVICE_WIFI_JOIN, SONGS, WIFI_DEFAULT_AUTH,
+    SERVICE_SCAN_AND_BIND_ALL, SONGS,
     CONF_HUB_POWER_SWITCH, CONF_SETS, CONF_WATCHDOG_COOLDOWN, CONF_WATCHDOG_ENABLED, CONF_WATCHDOG_POLLS,
     CONF_POWER_OFF_REPEATS, DEFAULT_POWER_OFF_REPEATS, DEFAULT_WATCHDOG_COOLDOWN_MINUTES, DEFAULT_WATCHDOG_POLLS,
     SERVICE_FLASH, SERVICE_LIST_SHOWS, SERVICE_RUN_SHOW,
@@ -34,11 +34,10 @@ from .const import (
     SERVICE_RUN_COUNTDOWN, SERVICE_RANDOM_FRENZY, SERVICE_CHRISTMAS_FRENZY, REFUSED_POLLS_BEFORE_REPAIR,
     audio_devices, op2_song_blocked_message, song_display_name, songs_unlocked, visible_songs)
 from .protocol import (
-    DangerPermit, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
+    DangerPermit, OOLAuthError, OOLBlockedFrame, OOLClient, OOLConnectionError, OOLDevices, OOLError, OOLState,
     body_playlist, classify_hub)
 from . import engine as eng
 from . import extras as ex
-from . import homekit_sync as hks
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.MEDIA_PLAYER, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH, Platform.TIME]
@@ -151,6 +150,8 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         self.health = eng.HubHealth(threshold=REFUSED_POLLS_BEFORE_REPAIR, on_stuck=self._open_hub_repair,
                                     on_ok=self._close_hub_repair)
         self.frenzy_interval: float = eng.FRENZY_DEFAULT_INTERVAL   # Random Frenzy hop interval (seconds), set by the number entity
+        # monotonic timestamp of the last music start (play or resume) this integration sent
+        self.last_music_start: float = 0.0
         self.sets: dict[str, str] = {}
         try:
             self.sets = eng.parse_set_map(opts.get(CONF_SETS))
@@ -324,6 +325,8 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
             return self.data   # a show or flash holds the hub; it publishes state itself
         try:
             state = await self.queue.poll()
+        except OOLAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except OOLConnectionError as err:
             self._failures += 1
             self.health.record_failure(getattr(err, "kind", "dropped"))
@@ -407,6 +410,8 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
             return None
         try:
             res = await self.queue.exclusive(self.client.async_read_devices)
+        except OOLAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except OOLError as err:
             self.devices_error = str(err)
             _LOGGER.debug("OOL device list failed: %s", err)
@@ -508,10 +513,16 @@ class OOLCoordinator(DataUpdateCoordinator[OOLState]):
         Goes through the shared HubQueue (one session at a time; the client enforces the
         session gaps and retries if the hub is busy). A running show is stopped first.
         """
-        if self.quiet_now() and any(ex.is_music_start(b) for b in bodies):
+        music_start = any(ex.is_music_start(b) for b in bodies)
+        if self.quiet_now() and music_start:
             raise ServiceValidationError(self._quiet_message())
+        if music_start:
+            # Christmas Lights consults this so a song started on purpose is not paused
+            self.last_music_start = monotonic()
         try:
             await self.queue.command(bodies)   # stops a running show first; publishes state via _on_queue_state
+        except OOLAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except OOLError as err:
             raise HomeAssistantError(f"OOL hub command failed: {err}") from err
 
@@ -521,7 +532,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.data[CONF_HOST], entry.data[CONF_KEY], DEFAULT_PORT,
         tz=lambda: dt_util.get_default_time_zone())  # HA's configured zone, re-read each session (DST-safe)
     coordinator = OOLCoordinator(hass, entry, client)
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except OOLAuthError as err:
+        raise ConfigEntryAuthFailed(str(err)) from err
     entry.runtime_data = coordinator
 
     async def _refresh_devices(_now=None) -> None:
@@ -554,68 +568,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if coord is not None:
             coord.apply_options()
             coord.async_update_listeners()
-            if updated.options.get(CONF_HOMEKIT_SYNC) != loaded_opts.get("_hk"):
-                loaded_opts["_hk"] = updated.options.get(CONF_HOMEKIT_SYNC)
-                coord.homekit_sync_soon(2)
 
-    loaded_opts["_hk"] = entry.options.get(CONF_HOMEKIT_SYNC)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    _setup_homekit_sync(hass, entry, coordinator)
     async_register_services(hass)
     return True
-
-
-def _setup_homekit_sync(hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:
-    """Option "Keep HomeKit bridge in sync": rewrite a UI HomeKit Bridge's include list on start-up and
-    whenever entities change (debounced 15 s). Off when the option is empty."""
-    from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
-    from homeassistant.helpers.start import async_at_started
-
-    pending: dict = {"cancel": None}
-    coordinator.homekit_sync_status = None
-
-    async def _run(_now=None) -> None:
-        pending["cancel"] = None
-        name = (entry.options.get(CONF_HOMEKIT_SYNC) or "").strip()
-        if not name:
-            coordinator.homekit_sync_status = None
-            return
-        try:
-            st = await hks.async_sync(hass, entry.entry_id, name)
-        except Exception as err:  # noqa: BLE001 - never break the integration over HomeKit
-            st = {"bridge": name, "changed": False, "error": str(err)}
-        if st.get("error"):
-            _LOGGER.warning("OOL HomeKit sync: %s", st["error"])
-        coordinator.homekit_sync_status = st
-
-    @callback
-    def soon(delay: float = 15) -> None:
-        if pending["cancel"]:
-            pending["cancel"]()
-        pending["cancel"] = async_call_later(hass, delay, _run)
-
-    @callback
-    def _registry_changed(event) -> None:
-        # any entity added, removed or renamed may change the list; the sync is a no-op when nothing differs
-        d = event.data
-        if d.get("action") in ("create", "remove") or (d.get("action") == "update" and (
-                "entity_id" in (d.get("changes") or {}) or "name" in (d.get("changes") or {}))):
-            soon()
-
-    @callback
-    def _started(_hass) -> None:
-        soon(10)
-
-    coordinator.homekit_sync_soon = soon
-    entry.async_on_unload(hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, _registry_changed))
-    entry.async_on_unload(async_at_started(hass, _started))
-
-    @callback
-    def _cancel() -> None:
-        if pending["cancel"]:
-            pending["cancel"]()
-    entry.async_on_unload(_cancel)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -862,21 +819,6 @@ async def _async_set_password(call: ServiceCall) -> None:
         c.danger.lock()
 
 
-async def _async_wifi_join(call: ServiceCall) -> dict:
-    c = _coordinator(call.hass)
-    permit = c.danger.permit(call.data.get("confirm"))
-    try:
-        ok = await c.queue.exclusive(lambda: c.client.async_wifi_join(
-            permit, call.data["ssid"], call.data.get("password", ""), call.data.get("auth", WIFI_DEFAULT_AUTH)))
-    except ValueError as err:
-        raise ServiceValidationError(str(err)) from err
-    except OOLError as err:
-        raise _wrap(err) from err
-    finally:
-        c.danger.lock()
-    return {"joined": ok, "result": {True: "joined", False: "failed", None: "no_answer"}[ok]}
-
-
 # ---------------------------------------------------------------- 0.4.0: flashes and shows
 def _show_error(err: Exception) -> ServiceValidationError:
     return ServiceValidationError(str(err))
@@ -1094,18 +1036,23 @@ _SERVICES = {
     SERVICE_RESET_ALL_LIGHTS: (_async_reset_all, vol.Schema({**_CONFIRM}), SupportsResponse.OPTIONAL),
     SERVICE_SET_HUB_PASSWORD: (_async_set_password, vol.Schema({vol.Required("new_password"): cv.string, **_CONFIRM}),
         SupportsResponse.NONE),
-    SERVICE_WIFI_JOIN: (_async_wifi_join, vol.Schema({
-        vol.Required("ssid"): vol.All(cv.string, vol.Length(min=1, max=32)),
-        vol.Optional("password", default=""): vol.All(cv.string, vol.Length(max=63)),
-        vol.Optional("auth"): vol.All(vol.Coerce(int), vol.Range(min=0, max=255)), **_CONFIRM}), SupportsResponse.OPTIONAL),
 }
+
+# Hub-mutating / destructive services: admin only. Playback and light services stay open to every user.
+_ADMIN_SERVICES = frozenset({
+    SERVICE_SET_HUB_PASSWORD, SERVICE_RESET_ALL_LIGHTS, SERVICE_BIND_DEVICE, SERVICE_UNBIND_DEVICE,
+    SERVICE_SCAN_AND_BIND_ALL, SERVICE_START_PAIRING_SCAN,
+})
 
 
 def async_register_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_SET_TIMER):
         return
     for name, (handler, schema, resp) in _SERVICES.items():
-        hass.services.async_register(DOMAIN, name, handler, schema=schema, supports_response=resp)
+        if name in _ADMIN_SERVICES:
+            async_register_admin_service(hass, DOMAIN, name, handler, schema=schema, supports_response=resp)
+        else:
+            hass.services.async_register(DOMAIN, name, handler, schema=schema, supports_response=resp)
 
 
 def async_unregister_services(hass: HomeAssistant) -> None:
