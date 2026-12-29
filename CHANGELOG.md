@@ -2,6 +2,11 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.8.2 — 2026-12-29
+
+- **Christmas Lights snapshot before the lights-on send.** The last music-start timestamp is read before `async_send`, so a song started while the lights-on command is still waiting for the hub (for example Christmas Lights and Christmas Music turned on together) is not paused.
+- **Reauth field label.** The reauthentication form shows **Hub password (key)** instead of an unresolved translation key.
+
 ## 0.8.1 — 2026-12-28
 
 - **HomeKit sync removed.** The integration no longer rewrites a HomeKit Bridge it did not create. The **Keep HomeKit bridge in sync** option, `homekit_sync.py`, and the related strings are gone. Edit your own bridge and follow the include/exclude list in the Home Assistant guide.

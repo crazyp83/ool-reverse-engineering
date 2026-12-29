@@ -1,6 +1,6 @@
 # Home Assistant integration
 
-Domain: `ool`. Version: **0.8.1**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
+Domain: `ool`. Version: **0.8.2**. Type: hub, local polling. HACS-declared minimum Home Assistant: **2026.3.0** (the release that loads brand images from `custom_components/ool/brand/`).
 
 ## Install
 

@@ -1,4 +1,4 @@
-"""Offline checks for the 0.8.1 HACS review fixes. No Home Assistant needed.
+"""Offline checks for the 0.8.1 / 0.8.2 HACS review fixes. No Home Assistant needed.
 
 Run from the repository root:  python3 tests/test_review_fixes.py
 """
@@ -57,8 +57,11 @@ assert "async_update_reload_and_abort" in flow_src
 assert "reauth_confirm" in strings["config"]["step"]
 assert strings["config"]["abort"]["reauth_successful"]
 assert strings["config"]["error"]["invalid_auth"]
-assert en["config"]["step"]["reauth_confirm"]["data"]["key"]
+assert en["config"]["step"]["reauth_confirm"]["data"]["key"] == "Hub password (key)"
+assert strings["config"]["step"]["reauth_confirm"]["data"]["key"] == "Hub password (key)"
 assert en["config"]["abort"]["reauth_successful"]
+assert "[%key:" not in json.dumps(strings)
+assert "[%key:" not in json.dumps(en)
 ok("reauth steps, ConfigEntryAuthFailed, and translation keys are present")
 
 # 4. wifi_join is not a Home Assistant service
@@ -80,6 +83,9 @@ assert "ex.is_music_start" in init_src
 switch_src = (PKG / "switch.py").read_text(encoding="utf-8")
 assert "last_music_start" in switch_src
 assert "_ool_music_requests" not in switch_src
+lights = switch_src.split("class OOLChristmasLightsSwitch", 1)[1].split("class OOLChristmasMusicSwitch", 1)[0]
+turn_on = lights.split("async def async_turn_on", 1)[1].split("async def _pause_unwanted", 1)[0]
+assert turn_on.index("seq = music_requests(c)") < turn_on.index("await c.async_send(bodies)")
 ok("Christmas Lights consults the coordinator music-start timestamp")
 
 # brand/ only contains allowed images
@@ -93,7 +99,7 @@ assert not extra, extra
 ok("brand/ contains only allowed image files")
 
 manifest = _load_json(PKG / "manifest.json")
-assert manifest["version"] == "0.8.1"
-ok("manifest version is 0.8.1")
+assert manifest["version"] == "0.8.2"
+ok("manifest version is 0.8.2")
 
 print("\nall review-fix checks passed")

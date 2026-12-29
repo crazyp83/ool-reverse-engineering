@@ -238,21 +238,24 @@ class OOLChristmasLightsSwitch(OOLEntity, SwitchEntity):
         was_playing = c.data.play_status in PLAYING
         q = c.queue
         bodies = eng.plan_light_on(c.data, q.mode)
+        # Snapshot before the send: async_send records a music start as soon as it is
+        # queued, so a song started while this command waits for the hub must still
+        # look newer than seq after the lights come on.
+        seq = music_requests(c)
         await c.async_send(bodies)
         if was_on or was_playing:
             return
-        seq = music_requests(c)
         if c.data.play_status in PLAYING:
             await self._pause_unwanted(seq)
         self.hass.async_create_background_task(self._watch_for_resume(seq), "ool_christmas_lights_music_watch")
 
-    async def _pause_unwanted(self, seq: int) -> None:
+    async def _pause_unwanted(self, seq: float) -> None:
         c = self.coordinator
         if music_requests(c) != seq or not c.data.on or c.data.play_status not in PLAYING:
             return
         await c.async_send([p.body_music_pause()])
 
-    async def _watch_for_resume(self, seq: int) -> None:
+    async def _watch_for_resume(self, seq: float) -> None:
         """Poll gently (every RESUME_WATCH_STEP s, for RESUME_WATCH_SECONDS s) and pause a song the hub restarted."""
         c = self.coordinator
         waited = 0.0
