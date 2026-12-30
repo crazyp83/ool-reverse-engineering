@@ -278,6 +278,50 @@ async def main():
     assert c.data.on is True and c.data.play_status in (1, 3) and PAUSE not in c.flat()
     ok("music start queued during the lights-on send is not paused")
 
+    # 5d. music starts first and is still waiting for the hub when Christmas Lights turns on
+    c = FakeCoordinator(State(on=False, play_status=0), resume_on_power=False)
+    c.hold_sends = asyncio.Event()
+    s = sw.OOLChristmasLightsSwitch(c)
+    s.hass = FakeHass()
+    music_task = asyncio.create_task(c.async_send([p.body_music_play(2)]))
+    await c.send_entered.wait()
+    assert c.last_music_start > 0.0 and c.data.play_status == 0 and c.data.on is False
+    lights_task = asyncio.create_task(s.async_turn_on())
+    while len(c.sent) < 2:
+        await asyncio.sleep(0)
+    c.hold_sends.set()
+    await music_task
+    await lights_task
+    await settle(c)
+    assert c.data.on is True and c.data.play_status in (1, 3) and PAUSE not in c.flat()
+    ok("music start queued before Christmas Lights is not paused")
+
+    # 5e. no integration music start: a song the hub restarts by itself is still paused,
+    # including soon after boot when monotonic() is small and last_music_start is still 0.0
+    real_monotonic = sw.monotonic
+    sw.monotonic = lambda: 5.0
+    try:
+        c = FakeCoordinator(State(on=False, play_status=0))
+        assert c.last_music_start == 0.0
+        s = sw.OOLChristmasLightsSwitch(c)
+        s.hass = FakeHass()
+        await s.async_turn_on()
+        await settle(c)
+        assert PAUSE in c.flat() and c.data.play_status == 2
+    finally:
+        sw.monotonic = real_monotonic
+    ok("hub-restarted song is paused when no recent music start was sent")
+
+    # 5f. a music start older than the grace window does not keep a hub restart playing
+    c = FakeCoordinator(State(on=False, play_status=0))
+    c.last_music_start = time.monotonic() - (sw.MUSIC_START_GRACE + 1.0)
+    s = sw.OOLChristmasLightsSwitch(c)
+    s.hass = FakeHass()
+    await s.async_turn_on()
+    await settle(c)
+    assert PAUSE in c.flat() and c.data.play_status == 2
+    ok("an old music start does not stop Christmas Lights pausing a hub restart")
+
     # 6. lights off sends the normal off frame
     c = FakeCoordinator(State(on=True))
     s = sw.OOLChristmasLightsSwitch(c)
