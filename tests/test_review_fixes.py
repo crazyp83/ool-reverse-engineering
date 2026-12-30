@@ -86,6 +86,8 @@ assert "_ool_music_requests" not in switch_src
 lights = switch_src.split("class OOLChristmasLightsSwitch", 1)[1].split("class OOLChristmasMusicSwitch", 1)[0]
 turn_on = lights.split("async def async_turn_on", 1)[1].split("async def _pause_unwanted", 1)[0]
 assert turn_on.index("seq = music_requests(c)") < turn_on.index("await c.async_send(bodies)")
+assert "music_started_recently(c)" in turn_on
+assert "from time import monotonic" in switch_src
 ok("Christmas Lights consults the coordinator music-start timestamp")
 
 # brand/ only contains allowed images
@@ -99,7 +101,7 @@ assert not extra, extra
 ok("brand/ contains only allowed image files")
 
 manifest = _load_json(PKG / "manifest.json")
-assert manifest["version"] == "0.8.2"
-ok("manifest version is 0.8.2")
+assert manifest["version"] == "0.8.3"
+ok("manifest version is 0.8.3")
 
 print("\nall review-fix checks passed")

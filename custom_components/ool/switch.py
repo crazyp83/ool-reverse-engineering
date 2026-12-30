@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from time import monotonic  # NOT "import time": the package has a time.py platform that shadows it
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
@@ -235,7 +236,12 @@ class OOLChristmasLightsSwitch(OOLEntity, SwitchEntity):
         # when the hub brings it back (unless someone starts music on purpose meanwhile).
         c = self.coordinator
         was_on = c.data.on
-        was_playing = c.data.play_status in PLAYING
+        # A music start queued just before this switch (for example Christmas Music, then
+        # Christmas Lights) has already set last_music_start, but the hub has not reported
+        # playing yet. Count that recent start as deliberate. last_music_start is 0.0 until
+        # the first start, and monotonic() can be under 15 soon after boot, so 0.0 is never
+        # treated as recent.
+        was_playing = c.data.play_status in PLAYING or music_started_recently(c)
         q = c.queue
         bodies = eng.plan_light_on(c.data, q.mode)
         # Snapshot before the send: async_send records a music start as soon as it is
@@ -281,11 +287,22 @@ class OOLChristmasLightsSwitch(OOLEntity, SwitchEntity):
 PLAYING = (1, 3)               # play_status: 1 playing, 3 resumed (2 paused, 0 idle)
 RESUME_WATCH_SECONDS = 12.0    # how long Christmas Lights watches for a song the hub restarts by itself
 RESUME_WATCH_STEP = 3.0        # seconds between those status reads
+MUSIC_START_GRACE = 15.0       # a music start this recent counts as deliberate when the lights turn on
 
 
 def music_requests(coordinator) -> float:
     """Timestamp of the last music start the integration sent, so Christmas Lights does not pause it."""
     return getattr(coordinator, "last_music_start", 0.0)
+
+
+def music_started_recently(coordinator) -> bool:
+    """True when this integration queued a music start within MUSIC_START_GRACE seconds.
+
+    The coordinator records that start with time.monotonic(), the same clock used here.
+    0.0 means no start has been recorded yet.
+    """
+    started = music_requests(coordinator)
+    return started > 0.0 and monotonic() - started < MUSIC_START_GRACE
 
 
 CHRISTMAS_LIGHTSHOW = (0, 4)   # theme 0 "Christmas LightShow", effect 4 "Lightshow" (the app's preset)

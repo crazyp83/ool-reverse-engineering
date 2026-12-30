@@ -2,6 +2,10 @@
 
 All notable changes to the Home Assistant integration are listed here.
 
+## 0.8.3 — 2026-12-30
+
+- **Christmas Lights leaves a music start that began just before the lights.** A song queued while the lights are still off (for example Christmas Music, then Christmas Lights in one scene) is treated as deliberate for 15 seconds, so it is not paused. A song the hub restarts by itself, with no recent integration music start, is still paused. The unset timestamp `0.0` is not treated as recent, including soon after the host boots.
+
 ## 0.8.2 — 2026-12-29
 
 - **Christmas Lights snapshot before the lights-on send.** The last music-start timestamp is read before `async_send`, so a song started while the lights-on command is still waiting for the hub (for example Christmas Lights and Christmas Music turned on together) is not paused.
